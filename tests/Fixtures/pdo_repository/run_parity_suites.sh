@@ -51,6 +51,9 @@
 #     (DocumentRequirementEditor over PdoDocumentRequirementStore): the contract battery, the migration of a 2.16 matrix,
 #     the key held by two rows, two connections changing the same group and requirement, and the property sequences
 #     interleaved with changes outside the editor, their transcript equal to the one of memory;
+#   - Module53_DocumentMatrixStateTest (2.18.0, forward 068): the state of the document requirement matrix over PDO
+#     (findDocumentMatrixState() in one query, against an oracle written apart, PDO = memory = cached, `rules` equal to
+#     findDocumentRules(), a group without requirements, a key held by two rows, a scope of another case);
 #   - DateSqlParityTest and the soundness bench (AlgebraSoundnessTest, AlgebraSoundnessCasesTest), forward
 #     037 D2/D5.
 #
@@ -98,7 +101,7 @@ cd "$ROOT"
 "${PHP[@]}" -r '
 require "tests/bootstrap.php";
 foreach (glob("tests/Unit/*.php") as $f) { require_once $f; }
-foreach (["Module22_PdoRepositoryTest", "Module25_PdoRepositoryComplementsTest", "Module26_PdoRelationshipsTest", "Module27_FeatureFlagsTest", "Module28_AccentInsensitiveTextTest", "Module29_WildcardRegexAccentInsensitiveTest", "Module30_FeatureFlagsIITest", "Module31_SpecificationSerializationTest", "Module36_RuleEngineCriteriaAndAsyncDataTest", "Module40_StateMachineRealConsumerTest", "Module45_StateMachineAdoptionTest", "Module47_AuditedRuleCatalogTest", "Module48_MessagingTest", "Module50_OutboxLockAndRetentionTest", "Module51_RuleStateAndCatalogVersionTest", "Module52_AuditedDocumentMatrixTest"] as $suite) {
+foreach (["Module22_PdoRepositoryTest", "Module25_PdoRepositoryComplementsTest", "Module26_PdoRelationshipsTest", "Module27_FeatureFlagsTest", "Module28_AccentInsensitiveTextTest", "Module29_WildcardRegexAccentInsensitiveTest", "Module30_FeatureFlagsIITest", "Module31_SpecificationSerializationTest", "Module36_RuleEngineCriteriaAndAsyncDataTest", "Module40_StateMachineRealConsumerTest", "Module45_StateMachineAdoptionTest", "Module47_AuditedRuleCatalogTest", "Module48_MessagingTest", "Module50_OutboxLockAndRetentionTest", "Module51_RuleStateAndCatalogVersionTest", "Module52_AuditedDocumentMatrixTest", "Module53_DocumentMatrixStateTest"] as $suite) {
     $class = "Antevemus\\ASpecification\\Tests\\Unit\\" . $suite;
     $t = new $class();
     $t->run();

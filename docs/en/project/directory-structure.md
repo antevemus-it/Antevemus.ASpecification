@@ -36,7 +36,7 @@ src/
 │   │                         # v2.11.0: Traits/ (the eleven traits of PdoRepository: statements, queries, configuration, hooks, reads, set operations, relationships, writes, removals), PdoDriverLimits
 │   └── Serialization/        # JsonEntitySerializer (the PHP-native serializer was removed in v2.0.0)
 ├── Concurrent/                # SemaphoreSynchronizer, FileLockSynchronizer
-├── Engine/                    # DynamicSpecificationEngine, RuleEngineVerdict, RuleCompilationWarning, PdoRuleCatalog, Builders; RulePrecedence (v2.5.0); RuleCatalogEditor, PdoRuleCatalogStore, InMemoryRuleCatalogStore, RuleSnapshot, RuleRevision, RuleDrift (v2.13.0: audited writes); RuleState, RuleStateKind, RuleRestriction (v2.17.0: the state of a rule); DocumentRequirementEditor, PdoDocumentRequirementStore, InMemoryDocumentRequirementStore, DocumentRequirementKey, DocumentRequirementSnapshot, DocumentRequirementRevision, DocumentRequirementDrift (v2.17.0: audited writes to the document matrix)
+├── Engine/                    # DynamicSpecificationEngine, RuleEngineVerdict, RuleCompilationWarning, PdoRuleCatalog, Builders; RulePrecedence (v2.5.0); RuleCatalogEditor, PdoRuleCatalogStore, InMemoryRuleCatalogStore, RuleSnapshot, RuleRevision, RuleDrift (v2.13.0: audited writes); RuleState, RuleStateKind, RuleRestriction (v2.17.0: the state of a rule); DocumentMatrixState (v2.18.0: the state of the document matrix); DocumentRequirementEditor, PdoDocumentRequirementStore, InMemoryDocumentRequirementStore, DocumentRequirementKey, DocumentRequirementSnapshot, DocumentRequirementRevision, DocumentRequirementDrift (v2.17.0: audited writes to the document matrix)
 │   ├── Exceptions/           # RuleEngineException, MissingRuleHandlerException, LegacyVocabularyException (v2.0.0)
 │   ├── RuleAction.php        # Enum: BLOCK, WARN, LOG
 │   └── DocumentRequirementMode.php # Enum: ALL, ANY, ONE_OF_SET
@@ -87,7 +87,7 @@ src/
 │   ├── RetryAfter.php        # retry-after-ms / Retry-After (seconds or HTTP-date) read strictly; HttpErrorClassification (v2.12.0)
 │   ├── CallableDataSource.php # Any synchronous callable; DataSourceRegistry, IDataCache, InMemoryDataCache
 │   └── AsyncDataSource.php   # Submit once, poll later (v2.5.0): AsyncPoll, IAsyncTicketStore, InMemory and Callable stores; Exceptions/DataPendingException
-├── Cache/                     # Shared PSR-16 cache (Module 43, v2.8.0): CachedRuleCatalog, CachedRuleTypeCatalog, CachedRuleStateCatalog (v2.17.0), CachedFeatureFlagStore, CachedPartitionIndex, PdoCatalogVersion, MemoizedCatalogVersion (v2.17.0), CacheKeys; Exceptions/CacheFailureException
+├── Cache/                     # Shared PSR-16 cache (Module 43, v2.8.0): CachedRuleCatalog, CachedRuleTypeCatalog, CachedRuleStateCatalog (v2.17.0), CachedDocumentMatrixCatalog, CachedRuleTypeDocumentMatrixCatalog, CachedRuleStateDocumentMatrixCatalog (v2.18.0), CachedFeatureFlagStore, CachedPartitionIndex, PdoCatalogVersion, MemoizedCatalogVersion (v2.17.0), CacheKeys; Exceptions/CacheFailureException
 ├── FeatureFlags/              # Declared feature flags (Module 27, v2.1.0): FeatureFlags, FeatureFlagRegistry, FeatureFlagDefinition, FeatureEnabledSpecification, FeatureFlagReason; FeatureFlagChangeKind (v2.3.0)
 │   ├── Exceptions/           # FeatureFlagException, FeatureFlagStoreException, StaleFeatureFlagException, UndeclaredFeatureFlagException...
 │   └── PdoFeatureFlagStore.php # IFeatureFlagStore over the tables of resources/sql/feature_flags.ansi.sql (or existing ones); InMemoryFeatureFlagStore

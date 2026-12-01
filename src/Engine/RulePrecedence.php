@@ -36,13 +36,17 @@ use LogicException;
  * - restrictionOf() (D4) is public: the level of the precedence a rule stands on (RuleRestriction: plan, product,
  *   none), the same reading the precedence makes; the order of the precedence does not change.
  *
+ * Since 2.18.0 (forward 068, D1) findRuleState() decides between Inactive and Missing by the generic rule only (no plan
+ * and no product: restrictionOf() = None; a rule of a scenario without plan nor product is the generic one of that
+ * scenario): a specific rule switched off, or active out of its validity window, decides nothing.
+ *
  * <code>
  * $rule = RulePrecedence::findRule($catalog, 'claim', 'claim_deadline', 'occupied');   // the scenario's, or the generic one
  * $byScenario = RulePrecedence::byScenario($catalog->findRulesByType('claim', 'debt_coverage'), 'debt_coverage');
  * $state = RulePrecedence::findRuleState($catalog, 'claim', 'claim_deadline', 'occupied');   // Active, Inactive or Missing
  * </code>
  *
- * @version    2.17.0
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -156,21 +160,25 @@ final class RulePrecedence
 
     /**
      * Whether a rule of the type applies, was switched off, or is missing, for the scope, the scenario and the
-     * applicability filters (2.17.0, forward 066, D2). The decision:
+     * applicability filters (2.17.0, forward 066, D2; the decision by the generic rule since 2.18.0, forward 068, D1):
      *
      * 1. Active when findRule() with the same arguments answers a rule; `rule` is exactly that rule;
-     * 2. otherwise Missing when an active candidate exists out of its validity window (a configuration gap, not a
-     *    choice);
-     * 3. otherwise Inactive when an inactive candidate exists (switched off: the check is off);
+     * 2. otherwise Missing when an active GENERIC candidate exists out of its validity window (a configuration gap, not
+     *    a choice);
+     * 3. otherwise Inactive when an inactive GENERIC candidate exists (switched off: the check is off);
      * 4. otherwise Missing.
      *
-     * A candidate is a rule of the type of the scope (or global), of the requested scenario or of none, whose
-     * product and plan restrictions the filters meet; an inactive one counts only within its validity window. A
-     * specific rule switched off does not cancel a generic one that is active: the state is Active with the generic
-     * one, as findRule() answers. When findRule() answers (Active, the common case) the catalog is read once and
-     * `inactive` is empty; otherwise IRuleStateCatalog::findRulesByTypeWithInactive() is read too, and `inactive`
-     * lists the inactive candidates in the order of the precedence (decision of the coordinator of forward 066: the
-     * cost of the read is what the consumer asked to cut).
+     * A candidate is a rule of the type of the scope (or global), of the requested scenario or of none, whose product and
+     * plan restrictions the filters meet; an inactive one counts only within its validity window. A generic candidate is
+     * one without plan and product (restrictionOf() = RuleRestriction::None); with a scenario and without plan nor
+     * product, it is the generic rule of that scenario. A specific rule (of a plan or a product) decides nothing in rules
+     * 2 and 3: switched off, it does not make the state Inactive (without a generic rule switched off the state is
+     * Missing), and active out of its window it does not make it Missing (the state falls to the generic one, as the
+     * precedence would if the specific rule did not exist). A specific rule switched off does not cancel a generic one
+     * that is active either: the state is Active with the generic one, as findRule() answers. When findRule() answers
+     * (Active, the common case) the catalog is read once and `inactive` is empty; otherwise
+     * IRuleStateCatalog::findRulesByTypeWithInactive() is read too, and `inactive` lists every inactive candidate,
+     * specific ones included, in the order of the precedence, also when the state is Missing (what to switch on).
      *
      * @param IRuleCatalog $catalog A catalog implementing IRuleStateCatalog (InMemoryRuleCatalog, PdoRuleCatalog,
      *                              CachedRuleCatalog::decorate() over either)
@@ -203,24 +211,28 @@ final class RulePrecedence
             return new RuleState(RuleStateKind::Active, $rule);
         }
         $scenario = ($scenario === null || $scenario === '') ? null : $scenario;
-        $activeOutOfWindow = false;
+        $genericOutOfWindow = false;
+        $genericInactive = false;
         $inactive = [];
         foreach ($catalog->findRulesByTypeWithInactive($scope, $ruleType, $filters) as $candidate) {
             $candidateScenario = self::scenarioOf($candidate);
             if ($candidate->getRuleType() !== $ruleType || ($candidateScenario !== null && $candidateScenario !== $scenario)) {
                 continue;
             }
+            $generic = self::restrictionOf($candidate) === RuleRestriction::None;
             if ($candidate->isActive()) {
-                // findRule() answered nothing, so an active candidate is one out of its validity window
-                $activeOutOfWindow = true;
+                // findRule() answered nothing, so an active candidate is one out of its validity window; a specific one
+                // decides nothing (2.18.0, forward 068, D1)
+                $genericOutOfWindow = $genericOutOfWindow || $generic;
                 continue;
             }
+            $genericInactive = $genericInactive || $generic;
             $inactive[] = $candidate;
         }
         usort($inactive, self::compare(...));
 
         return new RuleState(
-            !$activeOutOfWindow && $inactive !== [] ? RuleStateKind::Inactive : RuleStateKind::Missing,
+            !$genericOutOfWindow && $genericInactive ? RuleStateKind::Inactive : RuleStateKind::Missing,
             null,
             $inactive
         );

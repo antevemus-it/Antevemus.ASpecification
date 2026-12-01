@@ -17,7 +17,9 @@ use InvalidArgumentException;
  * - `inactive`: when the kind is Inactive or Missing, the inactive candidates (the rules switched off that would
  *   apply: the scope or global, the scenario asked or none, the product and plan restrictions met, within their
  *   validity window), in the order of the precedence (RulePrecedence::compare()); always empty when the kind is
- *   Active, because findRuleState() then reads the catalog once and does not look for them.
+ *   Active, because findRuleState() then reads the catalog once and does not look for them. Since 2.18.0 (forward 068,
+ *   D1) only a generic candidate (no plan and no product) makes the kind Inactive, but the list keeps every one, the
+ *   specific ones included, also when the kind is Missing: what to switch on.
  *
  * The constructor keeps the three consistent: Active if and only if there is a rule, and then no inactive
  * candidate; every entry of `inactive` inactive, and Inactive only with at least one of them.
@@ -31,7 +33,7 @@ use InvalidArgumentException;
  * };
  * </code>
  *
- * @version    2.17.0
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>

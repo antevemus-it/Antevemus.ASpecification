@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Antevemus\ASpecification\Engine;
 
+use Antevemus\ASpecification\Contracts\Engine\IDocumentMatrixStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IRuleStateCatalog;
@@ -84,6 +85,12 @@ use PDOStatement;
  *   `columns: PdoRuleCatalog::COLUMNS_SINCE_2_17` (merged with any other mapping), and every requirement read
  *   carries it (DocumentRuleDefinition::getGroupDescription()). The message that refuses an unknown column keeps
  *   listing the columns of 2.12.0
+ * - findDocumentMatrixState() (IDocumentMatrixStateCatalog, 2.18.0, forward 068, D2): the matrix of a scope and a
+ *   scenario with what was switched off, in ONE query: the groups of findDocumentRules() without `active = 'Y'`, LEFT
+ *   JOINed to their requirements (a group without requirements comes as one row), the switch of the group and of the
+ *   requirement decided by the database (`CASE WHEN active = 'Y' THEN 1 ELSE 0 END`, the comparison of the WHERE of
+ *   findDocumentRules()), in its order; the rows go through InMemoryRuleCatalog::findDocumentMatrixState(), so `rules`
+ *   is what findDocumentRules() answers by construction. The SQL of findDocumentRules() does not change
  *
  * Applicability lives in the columns `product_code`, `plan_code`, `valid_from`, `valid_until`: entries
  * under those four keys (or their Portuguese names of 1.6.x) inside the `parameters` JSON are dropped on
@@ -92,14 +99,14 @@ use PDOStatement;
  * Date columns must come back as ISO dates (`YYYY-MM-DD`), which is the default of every PDO driver
  * except Oracle (set `NLS_DATE_FORMAT` there).
  *
- * @version    2.17.0
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
  * @copyright  Copyright (c) 2025-2026 Antevemus Soluções Inovadoras em TI Ltda.
  * @license    MIT
  */
-class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalog
+class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalog, IDocumentMatrixStateCatalog
 {
     /** Default table names by role, mirroring the reference DDL. */
     public const DEFAULT_TABLES = [
@@ -529,10 +536,91 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalo
         $where = [
             'g.' . $this->column('active') . " = 'Y'",
             't.' . $this->column('active') . " = 'Y'",
-            'g.' . $this->column('scope') . ' = :scope',
-            $this->scenarioPredicate('g.' . $this->column('scenario'), $scenario, $params),
+            ...$this->documentReach($scenario, $params),
         ];
 
+        $sql = sprintf(
+            'SELECT %s FROM %s g INNER JOIN %s t ON t.%s = g.%s WHERE %s ORDER BY %s',
+            implode(', ', $this->documentSelectList()),
+            $this->tables['group'],
+            $this->tables['requirement'],
+            $this->column('group_id'),
+            $this->column('id'),
+            implode(' AND ', $where),
+            $this->documentOrder()
+        );
+
+        $documentRules = [];
+        foreach ($this->fetchAll($sql, $params) as $row) {
+            $documentRules[] = DocumentRuleDefinition::fromArray($row);
+        }
+
+        return (new InMemoryRuleCatalog([], $documentRules))->findDocumentRules($scope, $scenario);
+    }
+
+    /**
+     * {@inheritdoc}
+     *
+     * One query: the select list, the scope and scenario predicates and the order of findDocumentRules(), the groups LEFT
+     * JOINed to their requirements and without `active = 'Y'`, plus `t.id AS requirement_id` (NULL for a group without
+     * requirements) and the switches as the database compares them, `CASE WHEN g.active = 'Y' THEN 1 ELSE 0 END AS
+     * group_on` and the same for `t.active` (`requirement_on`). The rows become an InMemoryRuleCatalog (each group declared
+     * once, each requirement in the order of the query, switched off unless `requirement_on`), whose
+     * findDocumentMatrixState() answers, so `rules` is findDocumentRules() by construction (2.18.0, forward 068, D2). A
+     * group of an empty scope (only read when the scope asked is '') is refused as findDocumentRules() refuses its
+     * requirements, with an InvalidArgumentException.
+     */
+    public function findDocumentMatrixState(string $scope, ?string $scenario = null): DocumentMatrixState
+    {
+        $params = [':scope' => $scope];
+        $select = $this->documentSelectList();
+        $select[] = 't.' . $this->column('id') . ' AS requirement_id';
+        foreach (['g' => 'group_on', 't' => 'requirement_on'] as $alias => $switch) {
+            $select[] = "CASE WHEN {$alias}." . $this->column('active') . " = 'Y' THEN 1 ELSE 0 END AS {$switch}";
+        }
+
+        $sql = sprintf(
+            'SELECT %s FROM %s g LEFT JOIN %s t ON t.%s = g.%s WHERE %s ORDER BY %s',
+            implode(', ', $select),
+            $this->tables['group'],
+            $this->tables['requirement'],
+            $this->column('group_id'),
+            $this->column('id'),
+            implode(' AND ', $this->documentReach($scenario, $params)),
+            $this->documentOrder()
+        );
+
+        $matrix = new InMemoryRuleCatalog();
+        $declared = [];
+        foreach ($this->fetchAll($sql, $params) as $row) {
+            $code = (string) $row['group_code'];
+            $on = static fn(string $switch): bool => (string) $row[$switch] === '1';
+            if (!isset($declared[$code])) {   // one row per requirement: the group comes once per requirement
+                $matrix->addDocumentGroup($code, (string) $row['scope'], $row['scenario'] === null ? null : (string) $row['scenario'], $on('group_on'));
+                $declared[$code] = true;
+            }
+            if ($row['requirement_id'] === null) {
+                continue;
+            }
+            $requirement = $row;
+            unset($requirement['requirement_id'], $requirement['group_on'], $requirement['requirement_on']);
+            if (!$on('requirement_on')) {
+                $requirement['active'] = 'N';
+            }
+            $matrix->addDocumentRule(DocumentRuleDefinition::fromArray($requirement));
+        }
+
+        return $matrix->findDocumentMatrixState($scope, $scenario);
+    }
+
+    /**
+     * The select list of the document requirements (2.18.0, extracted from findDocumentRules(), the same text): the group
+     * code, scope and scenario, the requirement columns, then the description of the group when mapped.
+     *
+     * @return list<string>
+     */
+    private function documentSelectList(): array
+    {
         $select = [
             'g.' . $this->column('code') . ' AS group_code',
             $this->selectColumn('g', 'scope'),
@@ -549,26 +637,28 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalo
             $select[] = $this->selectColumn('g', 'group_description');
         }
 
-        $sql = sprintf(
-            'SELECT %s FROM %s g INNER JOIN %s t ON t.%s = g.%s WHERE %s ORDER BY t.%s, g.%s, g.%s, t.%s',
-            implode(', ', $select),
-            $this->tables['group'],
-            $this->tables['requirement'],
-            $this->column('group_id'),
-            $this->column('id'),
-            implode(' AND ', $where),
-            $this->column('sort_order'),
-            $this->column('sort_order'),
-            $this->column('code'),
-            $this->column('id')
-        );
+        return $select;
+    }
 
-        $documentRules = [];
-        foreach ($this->fetchAll($sql, $params) as $row) {
-            $documentRules[] = DocumentRuleDefinition::fromArray($row);
-        }
+    /**
+     * The scope and scenario predicates of the document requirements (2.18.0, extracted from findDocumentRules()).
+     *
+     * @param string|null $scenario Requested scenario; null = scope-global groups only
+     * @param array<string, string> $params Bound parameters, extended in place (`:scope` is bound by the caller)
+     * @return list<string>
+     */
+    private function documentReach(?string $scenario, array &$params): array
+    {
+        return [
+            'g.' . $this->column('scope') . ' = :scope',
+            $this->scenarioPredicate('g.' . $this->column('scenario'), $scenario, $params),
+        ];
+    }
 
-        return (new InMemoryRuleCatalog([], $documentRules))->findDocumentRules($scope, $scenario);
+    /** The order of the document requirements (2.18.0, extracted from findDocumentRules()). */
+    private function documentOrder(): string
+    {
+        return sprintf('t.%s, g.%s, g.%s, t.%s', $this->column('sort_order'), $this->column('sort_order'), $this->column('code'), $this->column('id'));
     }
 
     /**

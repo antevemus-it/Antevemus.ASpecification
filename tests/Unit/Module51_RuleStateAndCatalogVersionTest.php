@@ -6,6 +6,7 @@ namespace Antevemus\ASpecification\Tests\Unit;
 
 use Antevemus\ASpecification\Cache\CachedRuleCatalog;
 use Antevemus\ASpecification\Cache\CachedRuleStateCatalog;
+use Antevemus\ASpecification\Cache\CachedRuleStateDocumentMatrixCatalog;
 use Antevemus\ASpecification\Cache\CachedRuleTypeCatalog;
 use Antevemus\ASpecification\Cache\ICatalogVersion;
 use Antevemus\ASpecification\Cache\MemoizedCatalogVersion;
@@ -70,7 +71,16 @@ use RuntimeException;
  * - the coverage guard of the files: every file of src/ at `@version 2.17.0` that names forward 066 is declared here,
  *   imported, loaded, and the new ones are in the mutation scope.
  *
- * @version    2.17.0
+ * Since 2.18.0 (forward 068, D1) the decision of findRuleState() is the one of the generic rule: only a candidate without
+ * plan and product decides between Missing (active out of its window) and Inactive (switched off). The oracle of D7 and
+ * the cases it changes were rewritten for it (one case of testDecisionCaseByCase(): a plan rule active out of its window
+ * with the generic one switched off is now Inactive); the oracle of 2.17.0 stays below, as the negative control: it
+ * rejects the implementation in the two cases that changed, named and in the property. The decorator of the two catalogs
+ * of the library is now CachedRuleStateDocumentMatrixCatalog (forward 068, D3), a CachedRuleStateCatalog that also keeps
+ * the state of the document matrix: the pool lists it, and CachedRuleStateCatalog, no longer final, answers the property
+ * built by hand. The guard of the files accepts the files of forward 066 changed again in 2.18.0.
+ *
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Tests\Unit
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -101,7 +111,7 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
     ];
 
     /** The concrete catalogs of the library that implement IRuleStateCatalog: each one is in the pool of the property. */
-    private const POOL = [InMemoryRuleCatalog::class, PdoRuleCatalog::class, CachedRuleStateCatalog::class];
+    private const POOL = [InMemoryRuleCatalog::class, PdoRuleCatalog::class, CachedRuleStateCatalog::class, CachedRuleStateDocumentMatrixCatalog::class];
 
     /** Seeds of the property (D7): fixed. */
     private const SEEDS = [20261201, 20261202, 20261203];
@@ -121,7 +131,7 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
     /** @var array<class-string, true> Classes of the pool that answered a query of the property */
     private array $exercised = [];
 
-    /** @var array<string, array<string, int>> store => kind (and `window`: Missing decided by rule 2) => count, over every seed */
+    /** @var array<string, array<string, int>> store => kind (and `window`: Missing decided by rule 2; `2.17`: queries the oracle of 2.17.0 answers otherwise) => count, over every seed */
     public array $totals = [];
 
     public function run(): void
@@ -143,7 +153,8 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
         foreach (self::SEEDS as $seed) {
             $this->property($seed, null, 'memória');
         }
-        fwrite(STDOUT, '    [066] propriedade em memória (sementes ' . implode(', ', self::SEEDS) . '): ' . json_encode($this->totals['memória']) . "\n");
+        fwrite(STDOUT, '    [066] propriedade em memória (sementes ' . implode(', ', self::SEEDS) . '): ' . json_encode($this->totals['memória'], JSON_UNESCAPED_UNICODE) . "\n");
+        $this->assertTrue(($this->totals['memória']['2.17 inactive→missing'] ?? 0) > 0 && ($this->totals['memória']['2.17 missing→inactive'] ?? 0) > 0, 'controle negativo (068): a propriedade alcança os dois casos em que o oráculo de 2.17.0 reprova a implementação');
 
         if (!extension_loaded('pdo_sqlite')) {
             fwrite(STDOUT, "    [AVISO] pdo_sqlite ausente; o Módulo 51 roda só a parte em memória.\n");
@@ -292,13 +303,50 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
         $this->assertEquals(['inactive', null, ['E', 'N'], true], $state([$r('N', false, null, [], 0, null), $r('E', false, null, [], 0, '')]), 'D2: desligada global (escopo nulo ou vazio) conta');
         $this->assertEquals(['missing', null, [], true], $state([$r('P2', false, null, ['product_code' => 'P2'])], null, ['product_code' => 'P1']), 'D2: restrição de produto não satisfeita');
         $this->assertEquals(['inactive', null, ['G'], true], $state([$r('PL', true, null, $gold), $r('G', false)], null, ['product_code' => 'P']), 'D2: ligada de plano sem o plano no filtro não é candidata');
-        $this->assertEquals(['missing', null, ['G'], true], $state([$r('PL', true, null, $gold + $window), $r('G', false)], null, $gold + ['reference_date' => '2027-01-01']), 'D2: ligada de plano fora da vigência é falta');
+        $this->assertEquals(['inactive', null, ['G'], true], $state([$r('PL', true, null, $gold + $window), $r('G', false)], null, $gold + ['reference_date' => '2027-01-01']), 'D1 (068): ligada de plano fora da vigência não decide; a genérica desligada decide (2.17.0: Missing)');
         $this->assertEquals(
             ['inactive', null, ['X-PL', 'X-P', 'X-0b', 'X-0c', 'G-PL', 'G-9', 'G-a'], true],
             $state([$r('G-a', false), $r('G-9', false, null, [], 9), $r('G-PL', false, null, $gold), $r('X-0c', false, 'x'), $r('X-0b', false, 'x'), $r('X-P', false, 'x', ['product_code' => 'P']), $r('X-PL', false, 'x', $gold)], 'x', $gold),
             'D2: as desligadas na ordem da precedência (cenário, plano > produto > nada, prioridade, code)'
         );
         $this->assertEquals(['active', 'G', [], true], $state([$r('G')], null, ['rent' => 9, 'product' => 'X']), 'D2: as outras chaves do contexto são ignoradas');
+
+        // Forward 068, D1: the generic rule decides. The two cases that changed (§1.2 of the forward), the specific rule
+        // switched off under the generic one of the scenario that is on, the cases around them, and the negative control:
+        // the oracle of 2.17.0 rejects the implementation in the two cases that changed, and agrees in the others.
+        $row = static fn(string $code, string $active, ?string $scenario = null, ?string $product = null, ?string $plan = null, ?string $from = null, ?string $until = null): array => [
+            'code' => $code, 'name' => $code, 'rule_type' => 't', 'scope' => 's', 'scenario' => $scenario, 'product_code' => $product,
+            'plan_code' => $plan, 'priority' => 0, 'valid_from' => $from, 'valid_until' => $until, 'active' => $active,
+        ];
+        $july = ['reference_date' => '2026-07-01'];
+        $named = [
+            'específica (plano) desligada, sem genérica: Missing (2.17.0: Inactive)' => [[$row('PL', 'N', null, 'P', 'L')], null, $gold, ['missing', null, ['PL']], true],
+            'específica (produto) desligada, sem genérica: Missing (2.17.0: Inactive)' => [[$row('PR', 'N', null, 'P')], null, ['product_code' => 'P'], ['missing', null, ['PR']], true],
+            'específica do cenário desligada, sem genérica: Missing (2.17.0: Inactive)' => [[$row('X-PL', 'N', 'x', 'P', 'L')], 'x', $gold, ['missing', null, ['X-PL']], true],
+            'específica ligada fora da vigência, genérica desligada: Inactive (2.17.0: Missing)' => [[$row('PL', 'Y', null, 'P', 'L', '2026-01-01', '2026-06-30'), $row('G', 'N')], null, $gold + $july, ['inactive', null, ['G']], true],
+            'específica do cenário ligada fora da vigência, genérica do cenário desligada: Inactive (2.17.0: Missing)' => [[$row('X-P', 'Y', 'x', 'P', null, null, '2026-06-30'), $row('X', 'N', 'x')], 'x', ['product_code' => 'P'] + $july, ['inactive', null, ['X']], true],
+            'específica desligada, genérica do cenário ligada: Active' => [[$row('X-PL', 'N', 'x', 'P', 'L'), $row('X', 'Y', 'x')], 'x', $gold, ['active', 'X', []], false],
+            'específica desligada, genérica global ligada, pedido com cenário: Active' => [[$row('X-PL', 'N', 'x', 'P', 'L'), $row('G', 'Y')], 'x', $gold, ['active', 'G', []], false],
+            'específica e genérica do cenário desligadas: Inactive, as duas listadas' => [[$row('X-PL', 'N', 'x', 'P', 'L'), $row('X', 'N', 'x')], 'x', $gold, ['inactive', null, ['X-PL', 'X']], false],
+            'genérica do cenário ligada fora da vigência, específica desligada: Missing' => [[$row('X', 'Y', 'x', null, null, '2026-01-01', '2026-06-30'), $row('X-P', 'N', 'x', 'P')], 'x', ['product_code' => 'P'] + $july, ['missing', null, ['X-P']], false],
+            'genérica ligada fora da vigência, genérica do cenário desligada: Missing' => [[$row('G', 'Y', null, null, null, null, '2026-06-30'), $row('X', 'N', 'x')], 'x', $july, ['missing', null, ['X']], false],
+            'específica ligada fora da vigência e nada mais: Missing' => [[$row('PL', 'Y', null, 'P', 'L', '2026-01-01', '2026-06-30')], null, $gold + $july, ['missing', null, []], false],
+            "produto '' é genérica" => [[$row('G', 'N', null, '')], null, [], ['inactive', null, ['G']], false],
+        ];
+        foreach ($named as $name => [$rows, $scenario, $filters, $expected, $changed]) {
+            $catalog = new InMemoryRuleCatalog(array_map(static fn(array $x): RuleDefinition => RuleDefinition::fromArray($x), $rows));
+            $s = RulePrecedence::findRuleState($catalog, 's', 't', $scenario, $filters);
+            $got = [$s->kind->value, $s->rule?->getCode(), array_map(static fn(IRuleDefinition $x): string => $x->getCode(), $s->inactive)];
+            $this->assertEquals($expected, $got, "D1 (068): {$name}");
+            $days = isset($filters['reference_date']) ? [$filters['reference_date']] : [];
+            $this->assertEquals($expected, self::oracle($rows, 's', 't', $scenario, $filters['product_code'] ?? null, $filters['plan_code'] ?? null, $days), "D1 (068): o oráculo, {$name}");
+            $before = self::oracleOf2_17($rows, 's', 't', $scenario, $filters['product_code'] ?? null, $filters['plan_code'] ?? null, $days);
+            if ($changed) {
+                $this->assertTrue($before[0] !== $got[0] && $before[2] === $got[2], "controle negativo (068): o oráculo de 2.17.0 reprova a implementação ({$name}: {$before[0]} × {$got[0]}), com as mesmas desligadas");
+            } else {
+                $this->assertEquals($before, $got, "D1 (068): o caso não mudou ({$name})");
+            }
+        }
 
         // Decision of the coordinator: on Active the catalog is read once, the state read is not made
         $spy = self::countingStateCatalog(new InMemoryRuleCatalog([$r('G'), $r('PL', false, null, $gold), $r('O', false, null, [], 0, 's', 'u')]));
@@ -498,12 +546,12 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
             new RuleDefinition('x', 'x', 't', intValue: 7, scope: 's', scenario: 'x', parameters: ['valid_until' => '2026-01-01']),
         ]);
         $decorated = CachedRuleCatalog::decorate($memory, $cache);
-        $this->assertEquals(CachedRuleStateCatalog::class, $decorated::class, 'D3: decorate() escolhe o decorador com o estado');
-        $this->assertTrue($decorated instanceof CachedRuleTypeCatalog && $decorated instanceof IRuleStateCatalog && $decorated->getInner() === $memory, 'D3: ainda um CachedRuleTypeCatalog');
+        $this->assertEquals(CachedRuleStateDocumentMatrixCatalog::class, $decorated::class, 'D3: decorate() escolhe o decorador com o estado (e, desde 2.18.0, forward 068, com o estado da matriz)');
+        $this->assertTrue($decorated instanceof CachedRuleStateCatalog && $decorated instanceof CachedRuleTypeCatalog && $decorated instanceof IRuleStateCatalog && $decorated->getInner() === $memory, 'D3: ainda um CachedRuleStateCatalog e um CachedRuleTypeCatalog');
         $this->assertEquals(CachedRuleTypeCatalog::class, CachedRuleCatalog::decorate(new CountingRuleCatalog($memory), $cache)::class, 'D3: só IRuleTypeCatalog = CachedRuleTypeCatalog');
         $this->assertEquals(CachedRuleCatalog::class, CachedRuleCatalog::decorate(self::plainCatalog($memory), $cache)::class, 'D3: sem capacidade = CachedRuleCatalog');
         $this->assertFalse((new \ReflectionClass(CachedRuleTypeCatalog::class))->isFinal(), 'D3: CachedRuleTypeCatalog deixou de ser final');
-        $this->assertTrue((new \ReflectionClass(CachedRuleStateCatalog::class))->isFinal(), 'D3: CachedRuleStateCatalog é final');
+        $this->assertTrue(!(new \ReflectionClass(CachedRuleStateCatalog::class))->isFinal() && (new \ReflectionClass(CachedRuleStateDocumentMatrixCatalog::class))->isFinal(), 'D3: CachedRuleStateCatalog deixou de ser final em 2.18.0 (forward 068); a subclasse com a matriz é final');
 
         $counting = self::countingStateCatalog($memory);
         $catalog = CachedRuleCatalog::decorate($counting, $cache, catalogId: 'state');
@@ -535,7 +583,7 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
             $pdo->exec("INSERT INTO business_rule (code, name, rule_type, scope, active, valid_until) VALUES ('old', 'old', 't', 's', 'N', '2026-01-31'), ('on', 'on', 't', 's', 'Y', '2026-01-31')");
             $cached = CachedRuleCatalog::decorate(new PdoRuleCatalog($pdo), new ArrayCache(fn(): int => $this->now));
             $march = $cached->withAsOf(new DateTimeImmutable('2026-03-01'));
-            $this->assertEquals(CachedRuleStateCatalog::class, $march::class, 'D3: withAsOf() mantém a classe');
+            $this->assertEquals(CachedRuleStateDocumentMatrixCatalog::class, $march::class, 'D3: withAsOf() mantém a classe');
             $this->assertEquals(['on'], array_map(static fn(IRuleDefinition $r): string => $r->getCode(), $march->findRulesByTypeWithInactive('s', 't')), 'D3: o dia do withAsOf() recorta as desligadas');
             $this->assertEquals(['old', 'on'], array_map(static fn(IRuleDefinition $r): string => $r->getCode(), $cached->findRulesByTypeWithInactive('s', 't')), 'D3: e o original não, com a sua chave');
         }
@@ -806,6 +854,9 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
         $withCache = interface_exists(CacheInterface::class);
         if ($withCache) {
             $catalogs['cache(memória)'] = [CachedRuleCatalog::decorate($memory, new ArrayCache(fn(): int => $this->now)), null];
+            // 2.18.0 (forward 068): decorate() gives the library catalogs CachedRuleStateDocumentMatrixCatalog; the state
+            // decorator without the matrix, a class of its own, answers too
+            $catalogs['cache só do estado(memória)'] = [new CachedRuleStateCatalog($memory, new ArrayCache(fn(): int => $this->now)), null];
         }
         if ($pdo !== null) {
             $pdo->exec('DELETE FROM business_rule');
@@ -822,6 +873,7 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
                 $cachedPdo = CachedRuleCatalog::decorate($pdoCatalog, new ArrayCache(fn(): int => $this->now));
                 $catalogs['cache(PDO)'] = [$cachedPdo, null];
                 $catalogs['cache(PDO) asOf 2026-03-01'] = [$cachedPdo->withAsOf(new DateTimeImmutable('2026-03-01')), '2026-03-01'];
+                $catalogs['cache só do estado(PDO) asOf 2027-02-01'] = [(new CachedRuleStateCatalog($pdoCatalog, new ArrayCache(fn(): int => $this->now)))->withAsOf(new DateTimeImmutable('2027-02-01')), '2027-02-01'];
             }
         }
 
@@ -865,21 +917,75 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
         foreach ($grid as [$scope, $type, $scenario, $filters]) {
             $reference = $filters['reference_date'] ?? null;
             $day = $reference instanceof DateTimeImmutable ? $reference->format('Y-m-d') : $reference;
-            $kind = self::oracle($rows, $scope, $type, $scenario, $filters['product_code'] ?? null, $filters['plan_code'] ?? null, array_values(array_filter([$day])))[0];
+            $arguments = [$rows, $scope, $type, $scenario, $filters['product_code'] ?? null, $filters['plan_code'] ?? null, array_values(array_filter([$day]))];
+            $kind = self::oracle(...$arguments)[0];
             $this->totals[$label][$kind] = ($this->totals[$label][$kind] ?? 0) + 1;
+            // The negative control of forward 068 over the property: where the oracle of 2.17.0 answers another kind, the
+            // implementation (equal to the oracle above, for every catalog of the pool) is rejected by it
+            $before = self::oracleOf2_17(...$arguments)[0];
+            if ($before !== $kind) {
+                $this->totals[$label]["2.17 {$before}→{$kind}"] = ($this->totals[$label]["2.17 {$before}→{$kind}"] ?? 0) + 1;
+            }
         }
         $this->totals[$label]['window'] = ($this->totals[$label]['window'] ?? 0) + $byWindow;
     }
 
     /**
      * The decision of D2 over the raw rows, written apart from the library: [kind, rule code, inactive codes]; on Active
-     * the inactive candidates are not looked for (decision of the coordinator), so the list is empty.
+     * the inactive candidates are not looked for (decision of the coordinator), so the list is empty. Since 2.18.0
+     * (forward 068, D1) only a generic candidate (no plan and no product, null or '' in both) decides between Missing
+     * (active out of its window) and Inactive (switched off); the list keeps every candidate switched off.
      *
      * @param list<array<string, mixed>> $rows
      * @param list<string> $days The validity days that apply (reference_date, the catalog's own)
      * @return array{string, ?string, list<string>}
      */
     private static function oracle(array $rows, string $scope, string $type, ?string $scenario, ?string $product, ?string $plan, array $days): array
+    {
+        [$on, $off, $outOfWindow] = self::candidates($rows, $scope, $type, $scenario, $product, $plan, $days);
+        if ($on !== []) {
+            return ['active', $on[0]['code'], []];
+        }
+        $generic = static fn(array $r): bool => ($r['product_code'] ?? '') === '' && ($r['plan_code'] ?? '') === '';
+        $inactive = array_map(static fn(array $r): string => $r['code'], $off);
+        if (array_filter($outOfWindow, $generic) !== []) {
+            return ['missing', null, $inactive];
+        }
+
+        return [array_filter($off, $generic) !== [] ? 'inactive' : 'missing', null, $inactive];
+    }
+
+    /**
+     * The decision of 2.17.0 (forward 066), kept as the negative control of forward 068: any active candidate out of its
+     * window makes the state Missing, and any candidate switched off makes it Inactive.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $days
+     * @return array{string, ?string, list<string>}
+     */
+    private static function oracleOf2_17(array $rows, string $scope, string $type, ?string $scenario, ?string $product, ?string $plan, array $days): array
+    {
+        [$on, $off, $outOfWindow] = self::candidates($rows, $scope, $type, $scenario, $product, $plan, $days);
+        if ($on !== []) {
+            return ['active', $on[0]['code'], []];
+        }
+        $inactive = array_map(static fn(array $r): string => $r['code'], $off);
+        if ($outOfWindow !== []) {
+            return ['missing', null, $inactive];
+        }
+
+        return [$inactive !== [] ? 'inactive' : 'missing', null, $inactive];
+    }
+
+    /**
+     * The candidates of a query over the raw rows: the active ones within the window and the inactive ones within the
+     * window, both in the order of the precedence, and the active ones out of the window.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $days
+     * @return array{list<array<string, mixed>>, list<array<string, mixed>>, list<array<string, mixed>>}
+     */
+    private static function candidates(array $rows, string $scope, string $type, ?string $scenario, ?string $product, ?string $plan, array $days): array
     {
         $scenario = $scenario === '' ? null : $scenario;
         $applicable = [];
@@ -912,15 +1018,8 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
         };
         usort($on, $order);
         usort($off, $order);
-        if ($on !== []) {
-            return ['active', $on[0]['code'], []];
-        }
-        $inactive = array_map(static fn(array $r): string => $r['code'], $off);
-        if ($outOfWindow !== []) {
-            return ['missing', null, $inactive];
-        }
 
-        return [$inactive !== [] ? 'inactive' : 'missing', null, $inactive];
+        return [$on, $off, array_values($outOfWindow)];
     }
 
     /** @param list<string> $days */
@@ -1120,14 +1219,14 @@ final class Module51_RuleStateAndCatalogVersionTest extends TestCase
         $touched = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
             $code = $file->getExtension() === 'php' ? (string) file_get_contents($file->getPathname()) : '';
-            if (str_contains($code, '@version    2.17.0') && str_contains($code, 'forward 066')) {
+            if ((str_contains($code, '@version    2.17.0') || str_contains($code, '@version    2.18.0')) && str_contains($code, 'forward 066')) {
                 $touched[] = substr($file->getPathname(), strlen($folder) + 1, -4);
             }
         }
         sort($touched);
         $declared = [...self::NEW_FILES, ...self::CHANGED_FILES];
         sort($declared);
-        $this->assertEquals($declared, $touched, 'guarda: todo arquivo de src/ em @version 2.17.0 do forward 066 está declarado aqui, novo ou mudado');
+        $this->assertEquals($declared, $touched, 'guarda: todo arquivo de src/ em @version 2.17.0 (ou 2.18.0, mudado de novo pelo forward 068) do forward 066 está declarado aqui, novo ou mudado');
         $infection = (string) file_get_contents($root . '/infection.json5');
         preg_match_all('/^\s*"(~[^\n]*~)",?$/m', $infection, $excludes);
         $patterns = array_map(static fn(string $quoted): string => (string) json_decode('"' . $quoted . '"'), $excludes[1]);

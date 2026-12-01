@@ -21,14 +21,18 @@ use Psr\SimpleCache\CacheInterface;
  * Filters the catalog would refuse are not cached: the call goes to the catalog, which refuses them as before.
  * CachedRuleCatalog::decorate() returns this class when the catalog allows it.
  *
- * @version    2.17.0
+ * Since 2.18.0 (forward 068, D3) the class is no longer final: CachedRuleStateDocumentMatrixCatalog extends it for a
+ * catalog that also implements IDocumentMatrixStateCatalog (InMemoryRuleCatalog and PdoRuleCatalog), so that their
+ * decorator is still an instance of this class. Nothing else changed.
+ *
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Cache
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
  * @copyright  Copyright (c) 2025-2026 Antevemus Soluções Inovadoras em TI Ltda.
  * @license    MIT
  */
-final class CachedRuleStateCatalog extends CachedRuleTypeCatalog implements IRuleStateCatalog
+class CachedRuleStateCatalog extends CachedRuleTypeCatalog implements IRuleStateCatalog
 {
     /**
      * Same parameters as CachedRuleCatalog::__construct(), with a catalog that implements IRuleStateCatalog.

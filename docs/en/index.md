@@ -39,7 +39,7 @@ The official documentation of the library, one page per topic. The same pages ex
 ### Rule engine
 
 - [Dynamic rules](rule-engine/dynamic-rules.md) (example 7): Rules compiled at runtime from relational catalogs, severity triage and the document matrix.
-- [A real consumer](rule-engine/real-consumer.md) (examples 22 and 22.4): Lookup-only rule types, the most specific rule of a type, target labels, the state of a rule (on, off or missing) and the label of a document group.
+- [A real consumer](rule-engine/real-consumer.md) (examples 22, 22.4 and 22.5): Lookup-only rule types, the most specific rule of a type, target labels, the state of a rule (on, off or missing), the label of a document group and the state of the document matrix (required, switched off or not configured).
 
 ### SQL
 

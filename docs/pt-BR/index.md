@@ -39,7 +39,7 @@ A documentação oficial da biblioteca, uma página por tema. As mesmas páginas
 ### Motor de regras
 
 - [Regras dinâmicas](rule-engine/dynamic-rules.md) (exemplo 7): Regras compiladas em tempo de execução a partir de catálogos relacionais, triagem por severidade e a matriz documental.
-- [Um consumidor real](rule-engine/real-consumer.md) (exemplos 22 e 22.4): Tipos de regra só consulta, a regra mais específica de um tipo, rótulos do alvo, o estado de uma regra (ligada, desligada ou ausente) e o rótulo de um grupo de documentos.
+- [Um consumidor real](rule-engine/real-consumer.md) (exemplos 22, 22.4 e 22.5): Tipos de regra só consulta, a regra mais específica de um tipo, rótulos do alvo, o estado de uma regra (ligada, desligada ou ausente), o rótulo de um grupo de documentos e o estado da matriz de documentos (exigida, desligada ou não configurada).
 
 ### SQL
 

@@ -47,7 +47,7 @@ array_map(fn(RuleDefinition $rule): int => $rule->getIntValue(), $byScenario);  
 
 ### 22.4. O Estado de uma Regra e o Rótulo de um Grupo de Documentos (Módulo 51)
 
-Desde a v2.17.0 o catálogo responde mais duas perguntas que um consumidor respondia à mão (forward 066, medido no consumidor real). **A regra está ligada, desligada ou ausente?** O `findRule()` lê só regras ativas, então uma regra desligada e uma que não existe eram o mesmo `null`, e uma aplicação que trata as duas de forma diferente (desligada é escolha de quem configura o catálogo e desliga a conferência; ausente, ou ligada só fora da vigência, é falta de configuração e barra a operação) lia a tabela por conta própria e refazia os filtros de escopo, cenário, produto e plano. O `RulePrecedence::findRuleState()` responde um `RuleState`: `kind` (`RuleStateKind::Active`, `Inactive` ou `Missing`), `rule` (exatamente a regra que o `findRule()` responde com os mesmos argumentos) e `inactive` (quando nenhuma regra vale, as regras desligadas que valeriam, na ordem da precedência; vazia quando o estado é Active). **O rótulo de um documento pendente**: a descrição de um grupo de exigência de documentos, lida junto com as exigências.
+Desde a v2.17.0 o catálogo responde mais duas perguntas que um consumidor respondia à mão (forward 066, medido no consumidor real). **A regra está ligada, desligada ou ausente?** O `findRule()` lê só regras ativas, então uma regra desligada e uma que não existe eram o mesmo `null`, e uma aplicação que trata as duas de forma diferente (desligada é escolha de quem configura o catálogo e desliga a conferência; ausente, ou ligada só fora da vigência, é falta de configuração e barra a operação) lia a tabela por conta própria e refazia os filtros de escopo, cenário, produto e plano. O `RulePrecedence::findRuleState()` responde um `RuleState`: `kind` (`RuleStateKind::Active`, `Inactive` ou `Missing`), `rule` (exatamente a regra que o `findRule()` responde com os mesmos argumentos) e `inactive` (quando nenhuma regra vale, as regras desligadas que valeriam, na ordem da precedência; vazia quando o estado é Active). Desde a v2.18.0 (forward 068) a regra genérica decide entre desligada e ausente. **O rótulo de um documento pendente**: a descrição de um grupo de exigência de documentos, lida junto com as exigências.
 
 ```php
 use Antevemus\ASpecification\Engine\PdoRuleCatalog;
@@ -80,7 +80,54 @@ RulePrecedence::findRuleState($catalog, 'claim', 'max_term', null, $gold)->kind;
 $catalog->findDocumentRules('claim')[0]->getGroupDescription();                        // 'Proof of income of the tenant'
 ```
 
-- **A decisão** (`findRuleState($catalog, $scope, $type, $scenario, $filters)`). Active quando o `findRule()` com os mesmos argumentos responde uma regra, e `rule` é essa regra, então os dois nunca divergem. Senão Missing quando existe candidata ligada fora da vigência (falta, não escolha); senão Inactive quando alguma candidata está desligada; senão Missing. Candidata é uma regra do tipo, do escopo (ou global), do cenário pedido ou de nenhum, cujas restrições de produto e plano os filtros satisfazem; uma regra desligada só conta dentro da própria vigência (fora dela não há configuração). **Desligar a específica não anula a genérica ligada**: o estado é Active com a genérica, como o `findRule()` responde. Quando uma regra vale (o caso comum) o catálogo é lido uma vez, pelo `findRule()`, e `inactive` fica vazia; só quando nenhuma vale a leitura abaixo é feita, e `inactive` preenchida.
+- **A decisão** (`findRuleState($catalog, $scope, $type, $scenario, $filters)`). Active quando o `findRule()` com os mesmos argumentos responde uma regra, e `rule` é essa regra, então os dois nunca divergem. Senão **a regra genérica decide** (desde a v2.18.0, forward 068: a regra sem plano e sem produto, `restrictionOf()` = `RuleRestriction::None`; com cenário, a genérica daquele cenário): Missing quando uma candidata genérica está ligada fora da vigência (falta, não escolha); senão Inactive quando uma candidata genérica está desligada; senão Missing. Candidata é uma regra do tipo, do escopo (ou global), do cenário pedido ou de nenhum, cujas restrições de produto e plano os filtros satisfazem; uma regra desligada só conta dentro da própria vigência (fora dela não há configuração). **A regra específica (de plano ou de produto) não decide nada**: desligada, sem genérica desligada, o estado é Missing (na v2.17.0 era Inactive), e ligada fora da vigência ela cede à genérica, como a precedência faria se ela não existisse (na v2.17.0 o estado era Missing). **Desligar a específica também não anula a genérica ligada**: o estado é Active com a genérica, como o `findRule()` responde. `inactive` lista todas as candidatas desligadas, as específicas inclusive, na ordem da precedência, também quando o estado é Missing: o que ligar. Quando uma regra vale (o caso comum) o catálogo é lido uma vez, pelo `findRule()`, e `inactive` fica vazia; só quando nenhuma vale a leitura abaixo é feita, e `inactive` preenchida.
 - **A capacidade** (`IRuleStateCatalog`, uma interface à parte que estende `IRuleTypeCatalog`; `IRuleCatalog` e `IRuleTypeCatalog` não ganham método). O `findRulesByTypeWithInactive($scope, $type, $filters)` devolve as regras de um tipo, ligadas e desligadas, com o recorte de escopo, produto e plano do `findRulesByType()`; a vigência (`reference_date` e `PdoRuleCatalog::withAsOf()`) recorta só as desligadas, para que uma regra ligada fora da vigência se distinga de nenhuma regra. `InMemoryRuleCatalog` e `PdoRuleCatalog` a implementam (uma consulta: os predicados do `findRulesByType()` sem o `active = 'Y'`, a janela do `withAsOf()` só para as linhas desligadas), e o `CachedRuleCatalog::decorate()` a mantém (exemplo 23.2). O `findRuleState()` sobre um catálogo sem ela lança `LogicException` com o nome da capacidade: nunca responde Missing sem ter como saber.
 - **O nível de uma regra** (`RulePrecedence::restrictionOf($rule)`): `RuleRestriction::Plan`, `Product` ou `None`, a leitura que a precedência faz (restrição de plano antes de produto antes de nenhuma), para um relatório que mostra em que nível a regra está. A ordem da precedência não muda.
 - **O rótulo de um grupo de documentos** (`IDescribedDocumentRuleDefinition::getGroupDescription()`, uma interface à parte que estende `IDocumentRuleDefinition`, implementada pelo `DocumentRuleDefinition`). O `PdoRuleCatalog` lê a coluna `description` de `document_requirement_group` quando mandado (`columns: PdoRuleCatalog::COLUMNS_SINCE_2_17`, ou `['group_description' => '<coluna real>']`); sem o mapeamento o SQL do `findDocumentRules()` é o da 2.16.0 e a descrição é `null`. A coluna vem da migration opcional 2.17.0 do cabeçalho do DDL de referência: `ALTER TABLE document_requirement_group ADD COLUMN description VARCHAR(255);`.
+
+### 22.5. O Estado da Matriz de Documentos (Módulo 53)
+
+Desde a v2.18.0 a matriz de exigência de documentos responde a pergunta que uma regra responde desde a v2.17.0 (forward 068, pedido do consumidor real). O `findDocumentRules()` lê os grupos e as exigências ligados, então um escopo e um cenário sem grupo nenhum e um escopo e um cenário com todos os grupos desligados davam a mesma lista vazia: a tela que diz "exigências não configuradas" dizia isso também a quem as desligou de propósito, e separar os dois exigia ler `document_requirement_group` à mão. O `findDocumentMatrixState()` responde um `DocumentMatrixState`: `kind` (o `RuleStateKind` de uma regra: `Active`, `Inactive` ou `Missing`), `rules` (exatamente o que o `findDocumentRules()` responde com os mesmos argumentos), `inactiveGroups` e `inactiveRequirements`.
+
+```php
+use Antevemus\ASpecification\Engine\PdoRuleCatalog;
+use Antevemus\ASpecification\Engine\RuleStateKind;
+
+// $pdo: as tabelas de resources/sql/rule_catalog.ansi.sql
+$pdo->exec("INSERT INTO document_requirement_group (id, code, scope, scenario, active) VALUES
+    (1, 'pf_docs', 'person', 'pf', 'Y'),
+    (2, 'pj_docs', 'person', 'pj', 'N'),
+    (3, 'pj_partners', 'person', 'pj', 'Y'),
+    (4, 'foreign_docs', 'person', 'foreigner', 'Y')");
+$pdo->exec("INSERT INTO document_requirement (id, group_id, document_type_code, active) VALUES
+    (1, 1, 'id_card', 'Y'),
+    (2, 1, 'proof_of_address', 'N'),
+    (3, 2, 'articles_of_association', 'Y'),
+    (4, 3, 'partner_id', 'N')");
+
+$catalog = new PdoRuleCatalog($pdo);
+
+$pf = $catalog->findDocumentMatrixState('person', 'pf');
+$pf->kind;                                              // RuleStateKind::Active
+$pf->rules == $catalog->findDocumentRules('person', 'pf');                             // true: as mesmas exigências, na mesma ordem
+$pf->inactiveRequirements[0]->label();                  // 'Document requirement "proof_of_address" of group "pf_docs"'
+
+$pj = $catalog->findDocumentMatrixState('person', 'pj');
+$pj->kind;                                              // RuleStateKind::Inactive: desligado, nada é exigido
+$pj->inactiveGroups;                                    // ['pj_docs']
+$pj->inactiveRequirements[0]->toString();               // '["pj_partners","partner_id",null]': a articles_of_association, num grupo desligado, não é listada
+$catalog->findDocumentRules('person', 'pj');            // []: a mesma lista vazia de um cenário sem grupo nenhum
+
+$message = fn(string $scenario): ?string => match ($catalog->findDocumentMatrixState('person', $scenario)->kind) {
+    RuleStateKind::Active => null,
+    RuleStateKind::Inactive => 'No document is required.',
+    RuleStateKind::Missing => 'Document requirements are not configured.',
+};
+$message('pj');                                         // 'No document is required.'
+$message('foreigner');                                  // 'Document requirements are not configured.': um grupo sem exigências
+$message('mei');                                        // 'Document requirements are not configured.': nenhum grupo
+```
+
+- **A decisão.** Active quando `rules` não é vazia; senão Inactive quando um grupo que vale está desligado, ou uma exigência desligada pertence a um grupo que vale e está ligado (escolha de quem configura a matriz: nada é exigido); senão Missing (nenhum grupo vale, ou só grupos ligados sem exigência nenhuma: falta, não escolha). Escopo e cenário casam como no `findDocumentRules()`: o escopo exato, e o grupo sem cenário vale para todos os cenários. Ao contrário do estado de uma regra (exemplo 22.4) não há nível genérico: as exigências de todos os grupos que valem se somam, e desligar uma é sempre escolha.
+- **As listas.** `inactiveGroups`: os códigos dos grupos que valem e estão desligados, em ordem de bytes. `inactiveRequirements`: as chaves (`DocumentRequirementKey`, a chave natural do editor auditado do exemplo 25.4) das exigências desligadas dentro de grupos que valem e estão ligados, ordenadas por grupo, tipo de documento e conjunto alternativo; a exigência de um grupo desligado não é listada, o que foi desligado é o grupo. As duas vêm preenchidas em qualquer estado, então uma matriz Active também diz o que mais foi desligado; o `DocumentRequirementEditor::setGroupActive()` e o `setRequirementActive()` as religam.
+- **A capacidade** (`IDocumentMatrixStateCatalog`, uma interface à parte; o `IRuleCatalog` não ganha método e o `findDocumentRules()` não ganha parâmetro). O `PdoRuleCatalog` lê o estado numa consulta: os grupos do escopo e do cenário com LEFT JOIN nas exigências (o grupo sem exigência também vem), cada chave comparada pelo banco como no `WHERE` do `findDocumentRules()`, cujo SQL não muda; as linhas passam pelo `InMemoryRuleCatalog`, então `rules` é o `findDocumentRules()` por construção. O `InMemoryRuleCatalog` também a implementa, com `addDocumentGroup($code, $scope, $scenario, $active)` para declarar um grupo, desligado ou sem exigências (a exigência cujo grupo não foi declarado pertence a um grupo ligado, como antes; a de um grupo desligado sai do `findDocumentRules()`, como no join do banco). O `CachedRuleCatalog::decorate()` mantém toda capacidade do catálogo: `CachedRuleStateDocumentMatrixCatalog` para os dois catálogos da lib (ainda um `CachedRuleStateCatalog`), `CachedRuleTypeDocumentMatrixCatalog` e `CachedDocumentMatrixCatalog` para um catálogo seu; o estado vai para o cache com chaves próprias, e as entradas das outras leituras mantêm o formato.

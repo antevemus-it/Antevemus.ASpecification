@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace Antevemus\ASpecification\Cache;
 
 use Antevemus\ASpecification\Contracts\Engine\IDescribedDocumentRuleDefinition;
+use Antevemus\ASpecification\Contracts\Engine\IDocumentMatrixStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IDocumentRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IRuleCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IRuleStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleTypeCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IVersionedRuleDefinition;
+use Antevemus\ASpecification\Engine\DocumentMatrixState;
+use Antevemus\ASpecification\Engine\DocumentRequirementKey;
 use Antevemus\ASpecification\Engine\DocumentRequirementMode;
 use Antevemus\ASpecification\Engine\DocumentRuleDefinition;
 use Antevemus\ASpecification\Engine\InMemoryRuleCatalog;
 use Antevemus\ASpecification\Engine\PdoRuleCatalog;
 use Antevemus\ASpecification\Engine\RuleAction;
 use Antevemus\ASpecification\Engine\RuleDefinition;
+use Antevemus\ASpecification\Engine\RuleStateKind;
 use Antevemus\ASpecification\FeatureFlags\IFeatureFlagErrorReporter;
 use Closure;
 use DateTimeImmutable;
@@ -69,11 +73,18 @@ use UnexpectedValueException;
  * - Reading the version on every call costs one light query per read; MemoizedCatalogVersion (2.17.0, forward 066,
  *   D6) reuses it for a window of seconds, at the price of seeing a change of another node only when the window
  *   ends (the signature of decorate() does not change: the version given is the memoized one).
+ * - findDocumentMatrixState() (IDocumentMatrixStateCatalog, 2.18.0, forward 068, D3) is offered by
+ *   CachedDocumentMatrixCatalog, CachedRuleTypeDocumentMatrixCatalog and CachedRuleStateDocumentMatrixCatalog, which
+ *   decorate() returns for a catalog that implements it alongside none, IRuleTypeCatalog or IRuleStateCatalog
+ *   (InMemoryRuleCatalog and PdoRuleCatalog implement the three: CachedRuleStateDocumentMatrixCatalog), so turning the
+ *   cache on never takes a capability of the catalog away; its entries have keys of their own (`matrix`, over the scope
+ *   and the scenario) and hold the kind, the requirements in the format of findDocumentRules() and the two lists (the
+ *   keys of the requirements as DocumentRequirementKey::toString()); the entries of the other reads keep their format.
  *
  * Loadable without psr/simple-cache, but not constructible: the cache is a Psr\SimpleCache\CacheInterface
  * (`composer require psr/simple-cache` with a PSR-16 implementation, such as a Redis or APCu adapter).
  *
- * @version    2.17.0
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Cache
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -131,7 +142,11 @@ class CachedRuleCatalog implements IRuleCatalog
     /**
      * The decorator for the catalog: a CachedRuleStateCatalog when the catalog implements IRuleStateCatalog
      * (InMemoryRuleCatalog and PdoRuleCatalog do, since 2.17.0), a CachedRuleTypeCatalog when it implements
-     * IRuleTypeCatalog only, a CachedRuleCatalog otherwise. Same parameters as the constructor.
+     * IRuleTypeCatalog only, a CachedRuleCatalog otherwise. Since 2.18.0 (forward 068, D3), when the catalog also
+     * implements IDocumentMatrixStateCatalog, the subclass of each one that keeps it: CachedRuleStateDocumentMatrixCatalog
+     * (what InMemoryRuleCatalog and PdoRuleCatalog get), CachedRuleTypeDocumentMatrixCatalog and
+     * CachedDocumentMatrixCatalog; the decorator always has every capability of the catalog. Same parameters as the
+     * constructor.
      *
      * @throws InvalidArgumentException When the TTL is below 1 or the prefix is not valid
      */
@@ -144,6 +159,14 @@ class CachedRuleCatalog implements IRuleCatalog
         string $catalogId = 'default',
         ?IFeatureFlagErrorReporter $reporter = null
     ): self {
+        if ($inner instanceof IDocumentMatrixStateCatalog) {
+            return match (true) {
+                $inner instanceof IRuleStateCatalog => new CachedRuleStateDocumentMatrixCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
+                $inner instanceof IRuleTypeCatalog => new CachedRuleTypeDocumentMatrixCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
+                default => new CachedDocumentMatrixCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
+            };
+        }
+
         return match (true) {
             $inner instanceof IRuleStateCatalog => new CachedRuleStateCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
             $inner instanceof IRuleTypeCatalog => new CachedRuleTypeCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
@@ -250,6 +273,30 @@ class CachedRuleCatalog implements IRuleCatalog
     protected function cachedRules(string $operation, array $parts, Closure $load): array
     {
         return $this->cached($operation, $parts, $load, self::encodeRules(...), self::decodeRules(...));
+    }
+
+    /**
+     * Reads the state of the document matrix through the cache (2.18.0, forward 068, D3; for the decorators of a catalog
+     * implementing IDocumentMatrixStateCatalog): key `matrix` over the scope and the scenario, the kind, the requirements
+     * in the format of findDocumentRules(), the codes of the groups and the keys of the requirements switched off.
+     */
+    protected function cachedDocumentMatrixState(string $scope, ?string $scenario): DocumentMatrixState
+    {
+        /** @var IRuleCatalog&IDocumentMatrixStateCatalog $inner */
+        $inner = $this->inner;
+
+        return $this->cached(
+            'matrix',
+            [$scope, $scenario],
+            static fn(): DocumentMatrixState => $inner->findDocumentMatrixState($scope, $scenario),
+            static fn(DocumentMatrixState $state): array => [
+                'kind' => $state->kind->value,
+                'documents' => array_map(self::encodeDocument(...), $state->rules),
+                'inactiveGroups' => $state->inactiveGroups,
+                'inactiveRequirements' => array_map(static fn(DocumentRequirementKey $key): string => $key->toString(), $state->inactiveRequirements),
+            ],
+            self::decodeDocumentMatrixState(...)
+        );
     }
 
     /**
@@ -502,6 +549,32 @@ class CachedRuleCatalog implements IRuleCatalog
             );
         } catch (InvalidArgumentException $e) {
             throw new UnexpectedValueException('a document requirement is not valid: ' . $e->getMessage(), previous: $e);
+        }
+    }
+
+    /** @throws UnexpectedValueException */
+    private static function decodeDocumentMatrixState(mixed $value): DocumentMatrixState
+    {
+        $kind = is_array($value) && is_string($value['kind'] ?? null) ? RuleStateKind::tryFrom($value['kind']) : null;
+        if ($kind === null) {
+            throw new UnexpectedValueException('the entry has no state of the document matrix');
+        }
+        $groups = self::listOf($value, 'inactiveGroups');
+        $keys = self::listOf($value, 'inactiveRequirements');
+        foreach ([...$groups, ...$keys] as $text) {
+            if (!is_string($text)) {
+                throw new UnexpectedValueException('a group code or a requirement key is not a string');
+            }
+        }
+        try {
+            return new DocumentMatrixState(
+                $kind,
+                array_map(self::decodeDocument(...), self::listOf($value, 'documents')),
+                $groups,
+                array_map(static fn(string $text): DocumentRequirementKey => DocumentRequirementKey::fromString($text), $keys)
+            );
+        } catch (InvalidArgumentException $e) {
+            throw new UnexpectedValueException('the state of the document matrix is not valid: ' . $e->getMessage(), previous: $e);
         }
     }
 

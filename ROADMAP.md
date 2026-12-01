@@ -363,9 +363,22 @@ Forwards 066 and 067 (2026-12-01): four gaps found by the real consumer of the r
 
 ---
 
+## ✅ v2.18.0 — The State Decided by the Generic Rule and the State of the Document Matrix (Shipped in v2.18.0)
+
+Forward 068 (2026-12-01): the question left open by milestone 31d, answered by the maintainer, and the same distinction for the document matrix, asked by the same real consumer.
+
+### 31e. The State Decided by the Generic Rule and the State of the Document Matrix 🧾 (Shipped in v2.18.0)
+- **Description:** Two answers the real consumer still computed by hand.
+  - **A specific rule switched off.** `RulePrecedence::findRuleState()` (2.17.0) answered Inactive for any candidate switched off. By the decision of the maintainer ("it does not cancel the rule if there is one; if there is none, it is an error"), only the generic rule (no plan, no product; a rule with a scenario and neither is the generic rule of that scenario) decides between Inactive and Missing, as the consumer already did: a specific rule switched off without a generic one is Missing, and a specific rule active out of its window falls back to the generic one. `inactive` still lists every candidate switched off. A change of the answer of a method of 2.17.0 in two cases, recorded under "Changed"; no consumer used it yet.
+  - **The document matrix.** `findDocumentRules()` gave the same empty list for a scope and scenario without groups and for one with everything switched off. `IDocumentMatrixStateCatalog::findDocumentMatrixState()` answers `DocumentMatrixState`: Active, Inactive (a group or a requirement switched off: the choice of the operator) or Missing (no group, or only groups without requirements), with the rules of `findDocumentRules()` and the groups and requirements switched off, so that a screen can point to what to switch on. A capability apart: no published interface gains a method, and the SQL of `findDocumentRules()` is the one of 2.17.0, byte for byte. `CachedRuleCatalog::decorate()` keeps every capability of the catalog it decorates.
+- **Proof:** Modules 51 and 53 (the decision against oracles written apart from the library over catalogs and matrices generated from fixed seeds; memory = PDO over SQLite and the three real databases = the cache; the oracle of 2.17.0 kept as a negative control; the six combinations of capabilities through the cache; example 22.5 run as written); 781 tests / 496 473 assertions and runner 46/46, 412 430; Infection on the 9 files born or changed 94.97 %.
+- **Goal:** The consumer reads the state of a rule and of its document matrix through the library: switched off is a choice, missing is an error.
+
+---
+
 ## 🗓️ Scheduled
 
-Nothing is scheduled: milestones 31c and 31d shipped in v2.17.0 (above); milestone 33d waits for its consumer (below).
+Nothing is scheduled: milestone 31e shipped in v2.18.0 (above); milestone 33d waits for its consumer (below).
 
 ### Previously scheduled (every one shipped on 2026-10-21)
 

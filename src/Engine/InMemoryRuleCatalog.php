@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Antevemus\ASpecification\Engine;
 
+use Antevemus\ASpecification\Contracts\Engine\IDocumentMatrixStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IDocumentRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IRuleCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleDefinition;
@@ -34,15 +35,20 @@ use InvalidArgumentException;
  *   D4), ordered by priority descending then code, for RulePrecedence
  * - The rules of one type with the inactive ones (findRulesByTypeWithInactive(), IRuleStateCatalog, 2.17.0,
  *   forward 066, D1), for RulePrecedence::findRuleState(): the validity window narrows the inactive rules only
+ * - The state of the document requirement matrix (findDocumentMatrixState(), IDocumentMatrixStateCatalog, 2.18.0,
+ *   forward 068, D2): addDocumentGroup() declares a group, its switch and its existence without requirements; a
+ *   requirement belongs to the declared group of its code (same scope and scenario, refused otherwise), or to a group
+ *   that is on when none is declared, so a catalog without declared groups answers findDocumentRules() as before. The
+ *   requirements of a group switched off are left out of findDocumentRules(), as the join of PdoRuleCatalog does
  *
- * @version    2.17.0
+ * @version    2.18.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
  * @copyright  Copyright (c) 2025-2026 Antevemus Soluções Inovadoras em TI Ltda.
  * @license    MIT
  */
-class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalog
+class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalog, IDocumentMatrixStateCatalog
 {
     /** Reserved `$filters` key: product code the validation is about (RN-17). */
     public const FILTER_PRODUCT = 'product_code';
@@ -69,6 +75,9 @@ class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateC
 
     /** @var list<IDocumentRuleDefinition> */
     private array $documentRules = [];
+
+    /** @var array<string, array{scope: string, scenario: ?string, active: bool}> Declared document groups by code (2.18.0) */
+    private array $documentGroups = [];
 
     /**
      * @param list<IRuleDefinition> $rules Initial rules collection
@@ -101,10 +110,48 @@ class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateC
      *
      * @param IDocumentRuleDefinition $documentRule
      * @return self
+     * @throws InvalidArgumentException When its group was declared (addDocumentGroup(), 2.18.0) with another scope or
+     *                                  scenario
      */
     public function addDocumentRule(IDocumentRuleDefinition $documentRule): self
     {
+        $group = $this->documentGroups[$documentRule->getGroupCode()] ?? null;
+        if ($group !== null) {
+            self::assertSameReach($documentRule, $group);
+        }
         $this->documentRules[] = $documentRule;
+        return $this;
+    }
+
+    /**
+     * Declares a document requirement group (2.18.0, forward 068, D2): its scope, its scenario and its switch, as a row of
+     * `document_requirement_group`. A declared group exists even without requirements (findDocumentMatrixState() tells it
+     * from no group), and the requirements of a group switched off are left out of findDocumentRules(). A requirement
+     * whose group was not declared belongs to a group that is on, as before 2.18.0.
+     *
+     * @param string $code Group code (unique, as the reference DDL)
+     * @param string $scope Operational scope (never empty)
+     * @param string|null $scenario Scenario within the scope; null or '' = the whole scope
+     * @param bool $active Whether the group is on
+     * @return self
+     * @throws InvalidArgumentException When the code was declared already, the scope is empty, or a requirement of the
+     *                                  code was added with another scope or scenario
+     */
+    public function addDocumentGroup(string $code, string $scope, ?string $scenario = null, bool $active = true): self
+    {
+        if (array_key_exists($code, $this->documentGroups)) {
+            throw new InvalidArgumentException(sprintf('Document requirement group "%s" was declared already.', $code));
+        }
+        if (trim($scope) === '') {
+            throw new InvalidArgumentException(sprintf('Document requirement group "%s" must declare a non-empty operational scope.', $code));
+        }
+        $group = ['scope' => $scope, 'scenario' => $scenario === '' ? null : $scenario, 'active' => $active];
+        foreach ($this->documentRules as $documentRule) {
+            if ($documentRule->getGroupCode() === $code) {
+                self::assertSameReach($documentRule, $group);
+            }
+        }
+        $this->documentGroups[$code] = $group;
         return $this;
     }
 
@@ -243,7 +290,7 @@ class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateC
         $matched = [];
 
         foreach ($this->documentRules as $docRule) {
-            if (!$docRule->isActive()) {
+            if (!$docRule->isActive() || !$this->groupIsOn($docRule->getGroupCode())) {
                 continue;
             }
 
@@ -256,6 +303,41 @@ class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateC
         usort($matched, fn(IDocumentRuleDefinition $a, IDocumentRuleDefinition $b) => $a->getSortOrder() <=> $b->getSortOrder());
 
         return $matched;
+    }
+
+    /**
+     * {@inheritdoc}
+     *
+     * `rules` is findDocumentRules() with the same arguments; the declared groups switched off that apply, and the
+     * requirements switched off whose group is on (declared or not) and applies, fill the two lists (2.18.0, forward 068,
+     * D2).
+     */
+    public function findDocumentMatrixState(string $scope, ?string $scenario = null): DocumentMatrixState
+    {
+        $rules = $this->findDocumentRules($scope, $scenario);
+        $inactiveGroups = [];
+        foreach ($this->documentGroups as $code => $group) {
+            if (!$group['active'] && $group['scope'] === $scope && ($group['scenario'] === null || ($scenario !== null && $group['scenario'] === $scenario))) {
+                $inactiveGroups[] = (string) $code;
+            }
+        }
+        $inactiveRequirements = [];
+        foreach ($this->documentRules as $docRule) {
+            if (!$docRule->isActive() && $this->groupIsOn($docRule->getGroupCode()) && $this->documentRuleMatches($docRule, $scope, $scenario)) {
+                $inactiveRequirements[] = new DocumentRequirementKey($docRule->getGroupCode(), $docRule->getDocumentTypeCode(), $docRule->getAlternativeSetCode());
+            }
+        }
+
+        return new DocumentMatrixState(
+            match (true) {
+                $rules !== [] => RuleStateKind::Active,
+                $inactiveGroups !== [] || $inactiveRequirements !== [] => RuleStateKind::Inactive,
+                default => RuleStateKind::Missing,
+            },
+            $rules,
+            $inactiveGroups,
+            $inactiveRequirements
+        );
     }
 
     /**
@@ -363,6 +445,31 @@ class InMemoryRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateC
             $field,
             is_string($value) ? '"' . $value . '"' : get_debug_type($value)
         ));
+    }
+
+    /** Whether the group of a code is on: a declared group by its switch, a group never declared always (2.18.0). */
+    private function groupIsOn(string $code): bool
+    {
+        return $this->documentGroups[$code]['active'] ?? true;
+    }
+
+    /**
+     * Refuses a requirement whose scope or scenario is not the one of its declared group (2.18.0): in the matrix the
+     * requirement takes both from its group, so they never differ.
+     *
+     * @param array{scope: string, scenario: ?string, active: bool} $group
+     * @throws InvalidArgumentException
+     */
+    private static function assertSameReach(IDocumentRuleDefinition $documentRule, array $group): void
+    {
+        $scenario = $documentRule->getScenario();
+        if ($documentRule->getScope() !== $group['scope'] || ($scenario === '' ? null : $scenario) !== $group['scenario']) {
+            throw new InvalidArgumentException(sprintf(
+                'Document requirement "%s" of group "%s" must have the scope and the scenario of its group.',
+                $documentRule->getDocumentTypeCode(),
+                $documentRule->getGroupCode()
+            ));
+        }
     }
 
     /**

@@ -81,6 +81,7 @@ $suites = [
     'Módulo 50: Despachantes das Três Outboxes em Produção (trava com prazo para o relay, os eventos de domínio e os efeitos, marca de falha que não reabre entrega, retenção, propriedades com despachantes intercalados, exemplos 26.4, 26.5, 18.2 e 14.8)' => new \Antevemus\ASpecification\Tests\Unit\Module50_OutboxLockAndRetentionTest(),
     'Módulo 51: Estado da Regra, Rótulo do Grupo de Documentos e Versão do Catálogo Memorizada (ligada, desligada ou ausente contra um oráculo, memória = PDO = cache, guarda de cobertura, SQL de 2.16.0 preso, exemplos 22.4 e 23.2)' => new \Antevemus\ASpecification\Tests\Unit\Module51_RuleStateAndCatalogVersionTest(),
     'Módulo 52: Edição Auditada e Versionada da Matriz de Documentos (DocumentRequirementEditor, chave natural, foto e hash do grupo e da exigência, linha de base, deriva, guarda, validação da condição pela gramática, propriedades com mudanças por fora, exemplos 25.4 e 25.5)' => new \Antevemus\ASpecification\Tests\Unit\Module52_AuditedDocumentMatrixTest(),
+    'Módulo 53: Estado da Matriz de Documentos e Estado da Regra pela Genérica (exigida, desligada ou não configurada contra um oráculo, memória = PDO = cache, o cache mantém toda capacidade, SQL de 2.17.0 preso, exemplo 22.5)' => new \Antevemus\ASpecification\Tests\Unit\Module53_DocumentMatrixStateTest(),
 ];
 
 $startTime = microtime(true);
