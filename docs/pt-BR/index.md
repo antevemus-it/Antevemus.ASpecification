@@ -82,6 +82,10 @@ A documentação oficial da biblioteca, uma página por tema. As mesmas páginas
 - [Feature flags](feature-flags/index.md) (exemplo 19): Flags declaradas no código e ligadas no banco, com alvo e histórico.
 - [Vigência e rollout](feature-flags/window-and-rollout.md) (exemplo 19.1): A vigência e o rollout por porcentagem de uma flag.
 
+### Limite de acessos
+
+- [Limites por operação](rate-limiting/index.md) (exemplos 28 a 28.4): Regras com nome de "N operações por janela fixa, por valor de uma partição" aplicadas juntas por uma política, contadores no banco incrementados de forma atômica (o limite vale entre processos e servidores), chaves sob um HMAC, a decisão com `Retry-After`, limites lidos do catálogo de regras e um adaptador HTTP do host.
+
 ### Cache
 
 - [Cache](caching/index.md) (exemplos 23 a 23.2): O catálogo de regras, as feature flags e os clusters de roteamento de um repositório particionado lidos por um cache PSR-16 compartilhado, e a versão do catálogo lida uma vez por janela.

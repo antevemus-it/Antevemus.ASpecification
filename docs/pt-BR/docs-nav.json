@@ -229,6 +229,15 @@
       ]
     },
     {
+      "text": "Limite de acessos",
+      "items": [
+        {
+          "text": "Limites por operação",
+          "path": "rate-limiting/index"
+        }
+      ]
+    },
+    {
       "text": "Cache",
       "items": [
         {

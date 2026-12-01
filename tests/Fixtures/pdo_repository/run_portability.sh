@@ -48,6 +48,11 @@
 # (findDocumentMatrixState() in one query against an oracle written apart, PDO = memory = cached, `rules` equal to
 # findDocumentRules(), a group without requirements, a key held by two rows, a scope of another case, where MySQL and
 # MariaDB compare without case) on the three of them.
+# 2.19.0 (forward 069): Module54_RateLimitingTest, the counters of the rate limits (PdoRateLimitStore: the store battery, the
+# random sequences of the store and of the verifier equal to memory, the value of a partition absent from the table, the
+# column map, two connections racing for the first insertion of a counter, inside a transaction that goes on) and the
+# concurrency proof (six PHP processes on one counter never pass the limit; the read-then-write control fails it) on the
+# three of them.
 # 2.8.0: Module43_DistributedCacheTest over a real Redis 7.4 (disposable container) through the development PSR-16
 # client of the suite (tests/Support/RedisCache.php, RESP over TCP; nothing enters require): two servers sharing
 # one cache with real TTLs, and a second PHP process reading the catalog entries and routing clusters this one wrote.
@@ -118,7 +123,7 @@ cd "$ROOT"
 "${PHP[@]}" -r '
 require "tests/bootstrap.php";
 foreach (glob("tests/Unit/*.php") as $f) { require_once $f; }
-foreach (["Module22_PdoRepositoryTest", "Module25_PdoRepositoryComplementsTest", "Module26_PdoRelationshipsTest", "Module27_FeatureFlagsTest", "Module30_FeatureFlagsIITest", "Module31_SpecificationSerializationTest", "Module36_RuleEngineCriteriaAndAsyncDataTest", "Module40_StateMachineRealConsumerTest", "Module45_StateMachineAdoptionTest", "Module47_AuditedRuleCatalogTest", "Module48_MessagingTest", "Module50_OutboxLockAndRetentionTest", "Module51_RuleStateAndCatalogVersionTest", "Module52_AuditedDocumentMatrixTest", "Module53_DocumentMatrixStateTest"] as $suite) {
+foreach (["Module22_PdoRepositoryTest", "Module25_PdoRepositoryComplementsTest", "Module26_PdoRelationshipsTest", "Module27_FeatureFlagsTest", "Module30_FeatureFlagsIITest", "Module31_SpecificationSerializationTest", "Module36_RuleEngineCriteriaAndAsyncDataTest", "Module40_StateMachineRealConsumerTest", "Module45_StateMachineAdoptionTest", "Module47_AuditedRuleCatalogTest", "Module48_MessagingTest", "Module50_OutboxLockAndRetentionTest", "Module51_RuleStateAndCatalogVersionTest", "Module52_AuditedDocumentMatrixTest", "Module53_DocumentMatrixStateTest", "Module54_RateLimitingTest"] as $suite) {
     $class = "Antevemus\\ASpecification\\Tests\\Unit\\" . $suite;
     $t = new $class();
     $t->run();

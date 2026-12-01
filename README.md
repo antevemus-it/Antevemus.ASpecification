@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml/badge.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://php.net)
-[![Latest Version](https://img.shields.io/badge/Release-v2.18.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.18.0)
+[![Latest Version](https://img.shields.io/badge/Release-v2.19.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.19.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-45%2F45%20Suites%20Pass%20(373040%20Assertions)%20%2B%20Domian%20Parity%20230-success)](docs/en/quality/tests.md)
 [![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20Evans%20%26%20Fowler%20Specification-orange)](http://www.martinfowler.com/apsupp/spec.pdf)
@@ -157,6 +157,10 @@ One line per page, grouped as in the navigation; the number in parentheses is th
 - [Feature flags](docs/en/feature-flags/index.md) (example 19) · [pt-BR](docs/pt-BR/feature-flags/index.md): Flags declared in code and switched in the database, with targeting and an audit trail.
 - [Window and rollout](docs/en/feature-flags/window-and-rollout.md) (example 19.1) · [pt-BR](docs/pt-BR/feature-flags/window-and-rollout.md): The validity window and the percentage rollout of a flag.
 
+**Rate limiting**
+
+- [Limits per operation](docs/en/rate-limiting/index.md) (examples 28 to 28.4) · [pt-BR](docs/pt-BR/rate-limiting/index.md): Named rules of "N operations per fixed window, per value of a partition" applied together by a policy, counters in the database incremented atomically, keys under an HMAC, the decision with `Retry-After`, limits read from the rule catalog, and an HTTP adapter of the host.
+
 **Caching**
 
 - [Caching](docs/en/caching/index.md) (examples 23 to 23.2) · [pt-BR](docs/pt-BR/caching/index.md): The rule catalog, the feature flags and the routing clusters of a partitioned repository read through a shared PSR-16 cache, and the version of the catalog read once per window.
@@ -181,8 +185,8 @@ One line per page, grouped as in the navigation; the number in parentheses is th
 
 ## 🧪 Quality
 
-- **Runner:** `php tests/run_all.php`, 46/46 suites, 412 430 assertions, zero regressions (the report: [Tests](docs/en/quality/tests.md)).
-- **PHPUnit:** `vendor/bin/phpunit`, 781 tests and 496 473 assertions, the Domian parity suite (230 tests) included.
+- **Runner:** `php tests/run_all.php`, 47/47 suites, 419 541 assertions, zero regressions (the report: [Tests](docs/en/quality/tests.md)).
+- **PHPUnit:** `vendor/bin/phpunit`, 782 tests and 503 650 assertions, the Domian parity suite (230 tests) included.
 - **Soundness bench:** every promise of the algebra checked against the evaluation over a pool of over 700 specifications, with a guard that fails when a specification class is missing from it.
 - **SQL parity:** the same answers in memory and in PostgreSQL 17, MySQL 8.4 and MariaDB 11.4, in CI.
 - **Mutation testing:** Infection with a floor that only rises, now 89 (90.54% MSI measured in 2.5.0).

@@ -229,6 +229,15 @@
       ]
     },
     {
+      "text": "Rate limiting",
+      "items": [
+        {
+          "text": "Limits per operation",
+          "path": "rate-limiting/index"
+        }
+      ]
+    },
+    {
       "text": "Caching",
       "items": [
         {

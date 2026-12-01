@@ -376,9 +376,20 @@ Forward 068 (2026-12-01): the question left open by milestone 31d, answered by t
 
 ---
 
+## ✅ v2.19.0 — Rate Limiting of an Operation (Shipped in v2.19.0)
+
+Forward 069 (2026-12-01): the common base of the limits a real consumer wrote by hand ten times, asked by the maintainer after a study of the operation rate limiting of the ABP framework.
+
+### 34. Rate Limiting of an Operation 🚦 (Shipped in v2.19.0)
+- **Description:** A namespace of its own, `RateLimiting\`, for a limit on the code of an operation (a login, a code sent by message, a paid call), whatever it was called from, as opposed to a limit on an HTTP request, which stays in the host. The real consumer had ten limiters written by hand, with ten storages, two strategies, two definitions of an hour and values written in code; several counted with a read followed by a write, which a race goes past. Shipped: `RateLimitRule` (a stable name, a limit, 0 = ban, a fixed window aligned to the clock, a partition) and `RateLimitPolicy` (rules added by AND, `onStoreFailure` required); `RateLimitContext`; keys stored only as a hash with the HMAC of the value (`HmacRateLimitKeyHasher`), so that no IP, login or phone number reaches the storage, an exception or a message; `InMemoryRateLimitStore` and `PdoRateLimitStore` (`resources/sql/rate_limit.ansi.sql`) with an atomic conditional increment, portable without `SKIP LOCKED` (a conditional `UPDATE`, an `INSERT` protected inside a savepoint of its own), and retention; `RateLimiter` with `check()` in two phases (a rule at its limit spends nothing of the others), `checkOrThrow()`, `status()`, `consume()` (count only: a login counts its failures) and `reset()`, a store failure always reported; `CatalogRateLimitPolicyProvider`, the limit and the window of each rule read from the rule catalog through `RulePrecedence::findRuleState()` (switched off = no limit, missing = an exception, never a value in code). A growing wait is written as rules added together. No new dependency; Redis, a sliding window and a token bucket wait for a consumer.
+- **Proof:** Module 54 (the two phases, the window and its boundary, the ban, the raw value absent from every store, exception and message with a negative control, the catalog in its three states, a store failure with Deny and Allow; memory = PDO over SQLite, PostgreSQL 17, MySQL 8.4 and MariaDB 11.4 by one battery; properties with fixed seeds against models written apart; six PHP processes racing on one counter of limit 60 are granted exactly 60 on every database, while a read-then-write store planted in the test goes past it; examples 28 to 28.4 run as written); 782 tests / 503 650 assertions and runner 47/47, 419 541; Infection on `src/RateLimiting/` 98.34 %.
+- **Goal:** One limiter, tested once, in place of one per module, on every database the library supports.
+
+---
+
 ## 🗓️ Scheduled
 
-Nothing is scheduled: milestone 31e shipped in v2.18.0 (above); milestone 33d waits for its consumer (below).
+Nothing is scheduled: milestone 34 shipped in v2.19.0 (above); milestone 33d waits for its consumer (below).
 
 ### Previously scheduled (every one shipped on 2026-10-21)
 

@@ -82,6 +82,10 @@ The official documentation of the library, one page per topic. The same pages ex
 - [Feature flags](feature-flags/index.md) (example 19): Flags declared in code and switched in the database, with targeting and an audit trail.
 - [Window and rollout](feature-flags/window-and-rollout.md) (example 19.1): The validity window and the percentage rollout of a flag.
 
+### Rate limiting
+
+- [Limits per operation](rate-limiting/index.md) (examples 28 to 28.4): Named rules of "N operations per fixed window, per value of a partition" applied together by a policy, counters in the database incremented atomically (the limit holds across processes and servers), keys under an HMAC, the decision with `Retry-After`, limits read from the rule catalog, and an HTTP adapter of the host.
+
 ### Caching
 
 - [Caching](caching/index.md) (examples 23 to 23.2): The rule catalog, the feature flags and the routing clusters of a partitioned repository read through a shared PSR-16 cache, and the version of the catalog read once per window.

@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 
+// 2.19.0: the suites share one process, and Module 26 measures find() over 10 000 rows with their relations, which already
+// took between 124 and 128 MB of the 128 MB the CLI gives by default (the failure seen now and then "under load"); one more
+// suite loaded made it fail every time. The default limit is raised to the one of phpunit.xml.dist (512M); a limit given
+// on the command line (-d memory_limit=...) is kept.
+if (ini_get('memory_limit') === '128M') {
+    ini_set('memory_limit', '512M');
+}
+
 use Antevemus\ASpecification\Tests\Unit\Module1_SpecificationsTest;
 use Antevemus\ASpecification\Tests\Unit\Module2_EntitiesTest;
 use Antevemus\ASpecification\Tests\Unit\Module3_InMemoryRepositoriesTest;
@@ -82,6 +90,7 @@ $suites = [
     'Módulo 51: Estado da Regra, Rótulo do Grupo de Documentos e Versão do Catálogo Memorizada (ligada, desligada ou ausente contra um oráculo, memória = PDO = cache, guarda de cobertura, SQL de 2.16.0 preso, exemplos 22.4 e 23.2)' => new \Antevemus\ASpecification\Tests\Unit\Module51_RuleStateAndCatalogVersionTest(),
     'Módulo 52: Edição Auditada e Versionada da Matriz de Documentos (DocumentRequirementEditor, chave natural, foto e hash do grupo e da exigência, linha de base, deriva, guarda, validação da condição pela gramática, propriedades com mudanças por fora, exemplos 25.4 e 25.5)' => new \Antevemus\ASpecification\Tests\Unit\Module52_AuditedDocumentMatrixTest(),
     'Módulo 53: Estado da Matriz de Documentos e Estado da Regra pela Genérica (exigida, desligada ou não configurada contra um oráculo, memória = PDO = cache, o cache mantém toda capacidade, SQL de 2.17.0 preso, exemplo 22.5)' => new \Antevemus\ASpecification\Tests\Unit\Module53_DocumentMatrixStateTest(),
+    'Módulo 54: Limite de Acessos por Operação (regra, política, chave em HMAC, armazenamento em memória e PDO com incremento condicional atômico, duas fases, espera crescente do login, catálogo de regras, propriedades contra modelos à parte, processos concorrentes num contador com controle negativo, exemplos 28 a 28.4)' => new \Antevemus\ASpecification\Tests\Unit\Module54_RateLimitingTest(),
 ];
 
 $startTime = microtime(true);

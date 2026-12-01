@@ -79,6 +79,8 @@ src/
 │   ├── InMemory/             # InMemoryMessageTransport, InMemoryMessageSource: o broker de referência e dublê de teste
 │   ├── Testing/              # MessagingContractTestCase (PHPUnit), IMessagingBench, InMemoryMessagingBench: a bateria de contrato dos satélites (Módulo 49, v2.15.0; carregada só por um teste)
 │   └── Exceptions/           # MessagingException, InvalidMessageException, InvalidMessagePayloadException, MessagingPersistenceException
+├── RateLimiting/             # Limite de acessos por operação (Módulo 54, v2.19.0): RateLimitRule, RateLimitPolicy, RateLimitContext, RateLimiter, RateLimitDecision, RateLimitStoreFailure, HmacRateLimitKeyHasher, IRateLimitErrorReporter, CatalogRateLimitPolicyProvider; IRateLimitStore, IRateLimitStoreRetention, armazenamentos InMemory e Pdo (resources/sql/rate_limit.ansi.sql)
+│   └── Exceptions/           # RateLimitExceededException, RateLimitConfigurationException, RateLimitPolicyMissingException, RateLimitStoreException
 ├── Resolution/                # Resolução concorrente de dados (Módulo 21, v1.10.0)
 │   ├── Exceptions/           # DataResolutionException, DataFetchException, DataSourceNotFoundException
 │   ├── ExternalDataSpecification.php # Spec::external(): a folha que declara o dado externo

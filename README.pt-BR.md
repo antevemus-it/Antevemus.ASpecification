@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml/badge.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://php.net)
-[![Latest Version](https://img.shields.io/badge/Release-v2.18.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.18.0)
+[![Latest Version](https://img.shields.io/badge/Release-v2.19.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.19.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-45%2F45%20Suites%20Pass%20(373040%20Assertions)%20%2B%20Domian%20Parity%20230-success)](docs/pt-BR/quality/tests.md)
 [![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20Evans%20%26%20Fowler%20Specification-orange)](http://www.martinfowler.com/apsupp/spec.pdf)
@@ -157,6 +157,10 @@ Uma linha por página, agrupadas como na navegação; o número entre parêntese
 - [Feature flags](docs/pt-BR/feature-flags/index.md) (exemplo 19) · [EN](docs/en/feature-flags/index.md): Flags declaradas no código e ligadas no banco, com alvo e histórico.
 - [Vigência e rollout](docs/pt-BR/feature-flags/window-and-rollout.md) (exemplo 19.1) · [EN](docs/en/feature-flags/window-and-rollout.md): A vigência e o rollout por porcentagem de uma flag.
 
+**Limite de acessos**
+
+- [Limites por operação](docs/pt-BR/rate-limiting/index.md) (exemplos 28 a 28.4) · [EN](docs/en/rate-limiting/index.md): Regras com nome de "N operações por janela fixa, por valor de uma partição" aplicadas juntas por uma política, contadores no banco incrementados de forma atômica, chaves sob um HMAC, a decisão com `Retry-After`, limites lidos do catálogo de regras e um adaptador HTTP do host.
+
 **Cache**
 
 - [Cache](docs/pt-BR/caching/index.md) (exemplos 23 a 23.2) · [EN](docs/en/caching/index.md): O catálogo de regras, as feature flags e os clusters de roteamento de um repositório particionado lidos por um cache PSR-16 compartilhado, e a versão do catálogo lida uma vez por janela.
@@ -181,8 +185,8 @@ Uma linha por página, agrupadas como na navegação; o número entre parêntese
 
 ## 🧪 Qualidade
 
-- **Runner:** `php tests/run_all.php`, 46/46 suítes, 412 430 asserções, zero regressões (o relatório: [Testes](docs/pt-BR/quality/tests.md)).
-- **PHPUnit:** `vendor/bin/phpunit`, 781 testes e 496.473 asserções, a suíte de paridade com o Domian (230 testes) inclusa.
+- **Runner:** `php tests/run_all.php`, 47/47 suítes, 419 541 asserções, zero regressões (o relatório: [Testes](docs/pt-BR/quality/tests.md)).
+- **PHPUnit:** `vendor/bin/phpunit`, 782 testes e 503.650 asserções, a suíte de paridade com o Domian (230 testes) inclusa.
 - **Bancada de solidez:** toda promessa da álgebra conferida contra a avaliação sobre um pool de mais de 700 especificações, com uma guarda que reprova quando falta uma classe de especificação nele.
 - **Paridade SQL:** as mesmas respostas em memória e no PostgreSQL 17, no MySQL 8.4 e no MariaDB 11.4, no CI.
 - **Teste de mutação:** Infection com um mínimo que só sobe, hoje 89 (90,54% de MSI medido na 2.5.0).
