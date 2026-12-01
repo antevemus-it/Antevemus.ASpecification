@@ -39,7 +39,7 @@ A documentação oficial da biblioteca, uma página por tema. As mesmas páginas
 ### Motor de regras
 
 - [Regras dinâmicas](rule-engine/dynamic-rules.md) (exemplo 7): Regras compiladas em tempo de execução a partir de catálogos relacionais, triagem por severidade e a matriz documental.
-- [Um consumidor real](rule-engine/real-consumer.md) (exemplo 22): Tipos de regra só consulta, a regra mais específica de um tipo e rótulos do alvo.
+- [Um consumidor real](rule-engine/real-consumer.md) (exemplos 22 e 22.4): Tipos de regra só consulta, a regra mais específica de um tipo, rótulos do alvo, o estado de uma regra (ligada, desligada ou ausente) e o rótulo de um grupo de documentos.
 
 ### SQL
 
@@ -84,7 +84,7 @@ A documentação oficial da biblioteca, uma página por tema. As mesmas páginas
 
 ### Cache
 
-- [Cache](caching/index.md) (exemplos 23 e 23.1): O catálogo de regras, as feature flags e os clusters de roteamento de um repositório particionado lidos por um cache PSR-16 compartilhado.
+- [Cache](caching/index.md) (exemplos 23 a 23.2): O catálogo de regras, as feature flags e os clusters de roteamento de um repositório particionado lidos por um cache PSR-16 compartilhado, e a versão do catálogo lida uma vez por janela.
 
 ### Benchmarking
 

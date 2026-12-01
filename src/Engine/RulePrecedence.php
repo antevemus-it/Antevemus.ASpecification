@@ -6,7 +6,9 @@ namespace Antevemus\ASpecification\Engine;
 
 use Antevemus\ASpecification\Contracts\Engine\IRuleCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleDefinition;
+use Antevemus\ASpecification\Contracts\Engine\IRuleStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleTypeCatalog;
+use LogicException;
 
 /**
  * RulePrecedence - The Most Specific Rule of a Type (2.5.0, forward 048, D5)
@@ -28,12 +30,19 @@ use Antevemus\ASpecification\Contracts\Engine\IRuleTypeCatalog;
  * findRule() reads them from a catalog in one query when the catalog implements IRuleTypeCatalog, or
  * through findRules() filtered by type otherwise (the same answer, more rows read).
  *
+ * Since 2.17.0 (forward 066):
+ * - findRuleState() (D2) tells an active rule from one switched off and from one missing (RuleState), over a catalog
+ *   implementing IRuleStateCatalog; its `rule` is always the one findRule() answers for the same arguments;
+ * - restrictionOf() (D4) is public: the level of the precedence a rule stands on (RuleRestriction: plan, product,
+ *   none), the same reading the precedence makes; the order of the precedence does not change.
+ *
  * <code>
  * $rule = RulePrecedence::findRule($catalog, 'claim', 'claim_deadline', 'occupied');   // the scenario's, or the generic one
  * $byScenario = RulePrecedence::byScenario($catalog->findRulesByType('claim', 'debt_coverage'), 'debt_coverage');
+ * $state = RulePrecedence::findRuleState($catalog, 'claim', 'claim_deadline', 'occupied');   // Active, Inactive or Missing
  * </code>
  *
- * @version    2.5.0
+ * @version    2.17.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -146,6 +155,93 @@ final class RulePrecedence
     }
 
     /**
+     * Whether a rule of the type applies, was switched off, or is missing, for the scope, the scenario and the
+     * applicability filters (2.17.0, forward 066, D2). The decision:
+     *
+     * 1. Active when findRule() with the same arguments answers a rule; `rule` is exactly that rule;
+     * 2. otherwise Missing when an active candidate exists out of its validity window (a configuration gap, not a
+     *    choice);
+     * 3. otherwise Inactive when an inactive candidate exists (switched off: the check is off);
+     * 4. otherwise Missing.
+     *
+     * A candidate is a rule of the type of the scope (or global), of the requested scenario or of none, whose
+     * product and plan restrictions the filters meet; an inactive one counts only within its validity window. A
+     * specific rule switched off does not cancel a generic one that is active: the state is Active with the generic
+     * one, as findRule() answers. When findRule() answers (Active, the common case) the catalog is read once and
+     * `inactive` is empty; otherwise IRuleStateCatalog::findRulesByTypeWithInactive() is read too, and `inactive`
+     * lists the inactive candidates in the order of the precedence (decision of the coordinator of forward 066: the
+     * cost of the read is what the consumer asked to cut).
+     *
+     * @param IRuleCatalog $catalog A catalog implementing IRuleStateCatalog (InMemoryRuleCatalog, PdoRuleCatalog,
+     *                              CachedRuleCatalog::decorate() over either)
+     * @param string $scope Operational scope
+     * @param string $ruleType Technical rule type (exact match)
+     * @param string|null $scenario Requested scenario; null = scope-global rules only
+     * @param array<string, mixed> $filters Validation context (reserved keys only)
+     * @return RuleState
+     * @throws LogicException When the catalog does not implement IRuleStateCatalog: without it an inactive rule and
+     *                        a missing one cannot be told apart, and the state is never guessed
+     */
+    public static function findRuleState(
+        IRuleCatalog $catalog,
+        string $scope,
+        string $ruleType,
+        ?string $scenario = null,
+        array $filters = []
+    ): RuleState {
+        if (!$catalog instanceof IRuleStateCatalog) {
+            throw new LogicException(sprintf(
+                'RulePrecedence::findRuleState() needs a catalog implementing %s (the rules of a type with the inactive ones), %s given: '
+                . 'InMemoryRuleCatalog, PdoRuleCatalog and CachedRuleCatalog::decorate() over them implement it.',
+                IRuleStateCatalog::class,
+                get_debug_type($catalog)
+            ));
+        }
+
+        $rule = self::findRule($catalog, $scope, $ruleType, $scenario, $filters);
+        if ($rule !== null) {
+            return new RuleState(RuleStateKind::Active, $rule);
+        }
+        $scenario = ($scenario === null || $scenario === '') ? null : $scenario;
+        $activeOutOfWindow = false;
+        $inactive = [];
+        foreach ($catalog->findRulesByTypeWithInactive($scope, $ruleType, $filters) as $candidate) {
+            $candidateScenario = self::scenarioOf($candidate);
+            if ($candidate->getRuleType() !== $ruleType || ($candidateScenario !== null && $candidateScenario !== $scenario)) {
+                continue;
+            }
+            if ($candidate->isActive()) {
+                // findRule() answered nothing, so an active candidate is one out of its validity window
+                $activeOutOfWindow = true;
+                continue;
+            }
+            $inactive[] = $candidate;
+        }
+        usort($inactive, self::compare(...));
+
+        return new RuleState(
+            !$activeOutOfWindow && $inactive !== [] ? RuleStateKind::Inactive : RuleStateKind::Missing,
+            null,
+            $inactive
+        );
+    }
+
+    /**
+     * The level of the precedence a rule stands on (2.17.0, forward 066, D4): Plan when it carries a `plan_code`,
+     * Product when it carries a `product_code` and no plan, None otherwise (null or empty = no restriction). The
+     * same reading the precedence makes (compare()).
+     */
+    public static function restrictionOf(IRuleDefinition $rule): RuleRestriction
+    {
+        $parameters = $rule->getParameters();
+        if (self::isRestricted($parameters[InMemoryRuleCatalog::FILTER_PLAN] ?? null)) {
+            return RuleRestriction::Plan;
+        }
+
+        return self::isRestricted($parameters[InMemoryRuleCatalog::FILTER_PRODUCT] ?? null) ? RuleRestriction::Product : RuleRestriction::None;
+    }
+
+    /**
      * Orders two candidate rules by precedence: negative when $a is more specific than $b.
      */
     public static function compare(IRuleDefinition $a, IRuleDefinition $b): int
@@ -161,12 +257,11 @@ final class RulePrecedence
      */
     private static function restrictionLevel(IRuleDefinition $rule): int
     {
-        $parameters = $rule->getParameters();
-        if (self::isRestricted($parameters[InMemoryRuleCatalog::FILTER_PLAN] ?? null)) {
-            return 2;
-        }
-
-        return self::isRestricted($parameters[InMemoryRuleCatalog::FILTER_PRODUCT] ?? null) ? 1 : 0;
+        return match (self::restrictionOf($rule)) {
+            RuleRestriction::Plan => 2,
+            RuleRestriction::Product => 1,
+            RuleRestriction::None => 0,
+        };
     }
 
     private static function isRestricted(mixed $value): bool

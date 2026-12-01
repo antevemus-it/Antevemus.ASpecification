@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Antevemus\ASpecification\Engine;
 
+use Antevemus\ASpecification\Contracts\Engine\IDescribedDocumentRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IDocumentRuleDefinition;
 use Antevemus\ASpecification\Engine\Exceptions\LegacyVocabularyException;
 use InvalidArgumentException;
@@ -23,15 +24,18 @@ use InvalidArgumentException;
  * - Direct hydration from relational database records (fromArray)
  * - English vocabulary since 1.7.0, only English since 2.0.0: fromArray() refuses a Portuguese key of
  *   1.6.x (LEGACY_KEYS) with LegacyVocabularyException; the deprecated Portuguese getters were removed
+ * - The description of the requirement group (2.17.0, forward 066, D5): IDescribedDocumentRuleDefinition, the
+ *   optional `groupDescription` (the `group_description` key of fromArray(), read by PdoRuleCatalog with
+ *   `COLUMNS_SINCE_2_17`); null when it was not read or is empty
  *
- * @version    2.0.0
+ * @version    2.17.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
  * @copyright  Copyright (c) 2025-2026 Antevemus Soluções Inovadoras em TI Ltda.
  * @license    MIT
  */
-final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
+final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition, IDescribedDocumentRuleDefinition
 {
     /**
      * Portuguese keys of a document requirement row read by fromArray() up to 1.14.x (legacy =>
@@ -64,6 +68,7 @@ final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
      * @param int $sortOrder Sequential display order
      * @param bool $active Active status indicator
      * @param string|null $scenario Scenario within the scope; null applies to the whole scope
+     * @param string|null $groupDescription Description of the requirement group (2.17.0); null = not read
      * @throws InvalidArgumentException When the scope is empty
      */
     public function __construct(
@@ -75,7 +80,8 @@ final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
         public ?string $conditionExpression = null,
         public int $sortOrder = 0,
         public bool $active = true,
-        public ?string $scenario = null
+        public ?string $scenario = null,
+        public ?string $groupDescription = null
     ) {
         if (trim($this->scope) === '') {
             throw new InvalidArgumentException(sprintf(
@@ -90,7 +96,8 @@ final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
      * Instantiates a document requirement from an associative database record.
      *
      * Keys: `group_code`, `document_type_code`, `scope`, `scenario`, `requirement_mode`,
-     * `alternative_set_code`, `condition_expression`, `sort_order`, `active`. The Portuguese keys of
+     * `alternative_set_code`, `condition_expression`, `sort_order`, `active`, and since 2.17.0 the optional
+     * `group_description` (null or empty = no description). The Portuguese keys of
      * 1.6.x (read as legacy up to 1.14.x: `grupo_codigo`/`grupo`, `codigo_tipo_documento`/`tipo_documento`,
      * `escopo`, `cenario`, `regra_obrigatoriedade`/`regra`, `codigo_set_alternativas`/`set_alt`,
      * `condicional_expressao`/`condicional`, `ordem`, `ativo`) are refused since 2.0.0 with
@@ -121,6 +128,7 @@ final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
         $setCode = $row['alternative_set_code'] ?? null;
         $condition = $row['condition_expression'] ?? null;
         $scenario = $row['scenario'] ?? null;
+        $description = $row['group_description'] ?? null;
 
         return new self(
             groupCode: (string) ($row['group_code'] ?? ''),
@@ -131,7 +139,8 @@ final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
             conditionExpression: $condition !== null ? (string) $condition : null,
             sortOrder: (int) ($row['sort_order'] ?? 0),
             active: $active,
-            scenario: $scenario !== null && $scenario !== '' ? (string) $scenario : null
+            scenario: $scenario !== null && $scenario !== '' ? (string) $scenario : null,
+            groupDescription: $description !== null && $description !== '' ? (string) $description : null
         );
     }
 
@@ -187,5 +196,11 @@ final readonly class DocumentRuleDefinition implements IDocumentRuleDefinition
     public function isActive(): bool
     {
         return $this->active;
+    }
+
+    /** {@inheritdoc} */
+    public function getGroupDescription(): ?string
+    {
+        return $this->groupDescription;
     }
 }

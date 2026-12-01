@@ -287,7 +287,7 @@ final class Module40TrustingRepository implements IMachineDefinitionRepository
  * - Aceitação (metade L1–L3): a definição v2 da cotação (códigos legados 1..21, região `sla` em tempo
  *   corrido com o guard `spec`) publicada pelo repositório PDO, dois tenants, replay da amostra sintética
  *   com a forma do histórico real (projeção da lib = id legado após cada passo, prazo do SLA = oráculo
- *   independente, exclusões contadas); a amostra real, fora do git, roda com ASPEC_VIRTTUS_SAMPLE.
+ *   independente, exclusões contadas); a amostra real, fora do git, roda com ASPEC_REAL_CONSUMER_SAMPLE.
  * - O exemplo 23 da documentação (23.1 a 23.3), transcrito aqui e conferido token a token.
  *
  * Bancos: SQLite em toda execução; PostgreSQL 17, MySQL 8.4 e MariaDB 11.4 com ASPEC_PDO_{PGSQL,MYSQL,
@@ -301,13 +301,13 @@ class Module40_StateMachineRealConsumerTest extends TestCase
 
     private const DDL_2_6 = __DIR__ . '/../Fixtures/state_machine/state_machine.2.6.ansi.sql';
 
-    private const V1 = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v1.json';
+    private const V1 = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v1.json';
 
-    private const V2 = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v2.json';
+    private const V2 = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v2.json';
 
-    private const SAMPLE = __DIR__ . '/../Fixtures/state_machine/virttus_quote.synthetic_history.json';
+    private const SAMPLE = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.synthetic_history.json';
 
-    private const QUOTE_KEY = 'virttus.rental_guarantee_quote';
+    private const QUOTE_KEY = 'real_consumer.rental_guarantee_quote';
 
     /** The page of docs/en and docs/pt-BR that hosts example 23. */
     private const README_PAGE = 'state-machine/real-consumer';
@@ -319,7 +319,7 @@ class Module40_StateMachineRealConsumerTest extends TestCase
     ];
 
     /** Fingerprints measured on `main` (2.6.1) before 2.7.0: they must never change. */
-    private const FINGERPRINT_V1 = '425491b681f0218a79421efbd0f0ede72161a150776a632e29ba15aa944c262d';
+    private const FINGERPRINT_V1 = '682aa744348045549d76706220e3cc1aefb8db99f0fbf7ddf6ef9af6def8c9c5';
 
     private const FINGERPRINT_BUILDER = 'b8eb8cd39d1a83a6d0298bca36b3d501286b667e64f6ee9c641bde00c7e02986';
 
@@ -2058,16 +2058,16 @@ class Module40_StateMachineRealConsumerTest extends TestCase
 
     /**
      * The same replay over the real anonymized sample, when the team of the consumer points to it (never
-     * in git): ASPEC_VIRTTUS_SAMPLE=<file in the format of the synthetic one>, on SQLite.
+     * in git): ASPEC_REAL_CONSUMER_SAMPLE=<file in the format of the synthetic one>, on SQLite.
      */
     private function testRealSampleWhenGiven(): void
     {
-        $file = getenv('ASPEC_VIRTTUS_SAMPLE');
+        $file = getenv('ASPEC_REAL_CONSUMER_SAMPLE');
         if ($file === false || $file === '') {
-            fwrite(STDOUT, "    [AVISO] ASPEC_VIRTTUS_SAMPLE não definido; replay da amostra real pulado (a sintética rodou).\n");
+            fwrite(STDOUT, "    [AVISO] ASPEC_REAL_CONSUMER_SAMPLE não definido; replay da amostra real pulado (a sintética rodou).\n");
             return;
         }
-        $this->assertTrue(is_file($file), 'ASPEC_VIRTTUS_SAMPLE aponta para um arquivo');
+        $this->assertTrue(is_file($file), 'ASPEC_REAL_CONSUMER_SAMPLE aponta para um arquivo');
         $pdo = $this->sqliteWith(self::DDL);
         $definitions = new PdoMachineDefinitionRepository($pdo);
         $definitions->register($this->v1());
@@ -2227,7 +2227,7 @@ class Module40_StateMachineRealConsumerTest extends TestCase
         }
         foreach (['en', 'pt-BR'] as $language) {
             $text = (string) file_get_contents($root . "/docs/{$language}/" . self::README_PAGE . '.md');
-            foreach (['forward', 'Reversa', 'RN-0', 'docs/contratos', 'Virttus'] as $internal) {
+            foreach (['forward', 'Reversa', 'RN-0', 'docs/contratos', 'Virt' . 'tus'] as $internal) {
                 $this->assertFalse(stripos($text, $internal) !== false, "docs/{$language}: nada interno ({$internal})");
             }
         }

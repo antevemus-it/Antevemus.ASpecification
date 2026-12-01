@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Antevemus\ASpecification\Cache;
 
+use Antevemus\ASpecification\Contracts\Engine\IDescribedDocumentRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IDocumentRuleDefinition;
 use Antevemus\ASpecification\Contracts\Engine\IRuleCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleDefinition;
+use Antevemus\ASpecification\Contracts\Engine\IRuleStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleTypeCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IVersionedRuleDefinition;
 use Antevemus\ASpecification\Engine\DocumentRequirementMode;
@@ -57,11 +59,21 @@ use UnexpectedValueException;
  *   A failure of the catalog itself is thrown, as without a cache, and nothing is written.
  * - findRulesByType() (IRuleTypeCatalog) is offered by CachedRuleTypeCatalog, for a catalog that implements
  *   it: decorate() picks the class, so RulePrecedence keeps reading the rules of a type in one query.
+ * - findRulesByTypeWithInactive() (IRuleStateCatalog, 2.17.0, forward 066, D3) is offered by CachedRuleStateCatalog,
+ *   a CachedRuleTypeCatalog that decorate() returns for a catalog that implements it (InMemoryRuleCatalog and
+ *   PdoRuleCatalog do), so turning the cache on never takes RulePrecedence::findRuleState() away; its entries have
+ *   keys of their own (the query is part of the hash) and the format of the others.
+ * - The description of a document requirement group (2.17.0, forward 066, D5) is stored under `groupDescription`
+ *   only when the requirement has one (IDescribedDocumentRuleDefinition), so that the entry of a requirement
+ *   without it is the entry of 2.16.0 and an entry written by 2.16.0 reads back without a description.
+ * - Reading the version on every call costs one light query per read; MemoizedCatalogVersion (2.17.0, forward 066,
+ *   D6) reuses it for a window of seconds, at the price of seeing a change of another node only when the window
+ *   ends (the signature of decorate() does not change: the version given is the memoized one).
  *
  * Loadable without psr/simple-cache, but not constructible: the cache is a Psr\SimpleCache\CacheInterface
  * (`composer require psr/simple-cache` with a PSR-16 implementation, such as a Redis or APCu adapter).
  *
- * @version    2.13.0
+ * @version    2.17.0
  * @package    Antevemus\ASpecification
  * @subpackage Cache
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -117,8 +129,9 @@ class CachedRuleCatalog implements IRuleCatalog
     }
 
     /**
-     * The decorator for the catalog: a CachedRuleTypeCatalog when the catalog implements IRuleTypeCatalog
-     * (InMemoryRuleCatalog and PdoRuleCatalog do), a CachedRuleCatalog otherwise. Same parameters as the constructor.
+     * The decorator for the catalog: a CachedRuleStateCatalog when the catalog implements IRuleStateCatalog
+     * (InMemoryRuleCatalog and PdoRuleCatalog do, since 2.17.0), a CachedRuleTypeCatalog when it implements
+     * IRuleTypeCatalog only, a CachedRuleCatalog otherwise. Same parameters as the constructor.
      *
      * @throws InvalidArgumentException When the TTL is below 1 or the prefix is not valid
      */
@@ -131,9 +144,11 @@ class CachedRuleCatalog implements IRuleCatalog
         string $catalogId = 'default',
         ?IFeatureFlagErrorReporter $reporter = null
     ): self {
-        return $inner instanceof IRuleTypeCatalog
-            ? new CachedRuleTypeCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter)
-            : new self($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter);
+        return match (true) {
+            $inner instanceof IRuleStateCatalog => new CachedRuleStateCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
+            $inner instanceof IRuleTypeCatalog => new CachedRuleTypeCatalog($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
+            default => new self($inner, $cache, $ttl, $version, $prefix, $catalogId, $reporter),
+        };
     }
 
     /** The decorated catalog. */
@@ -443,7 +458,7 @@ class CachedRuleCatalog implements IRuleCatalog
     /** @return array<string, mixed> */
     private static function encodeDocument(IDocumentRuleDefinition $document): array
     {
-        return [
+        $encoded = [
             'groupCode' => $document->getGroupCode(),
             'documentTypeCode' => $document->getDocumentTypeCode(),
             'scope' => $document->getScope(),
@@ -454,6 +469,12 @@ class CachedRuleCatalog implements IRuleCatalog
             'active' => $document->isActive(),
             'scenario' => $document->getScenario(),
         ];
+        $description = $document instanceof IDescribedDocumentRuleDefinition ? $document->getGroupDescription() : null;
+        if ($description !== null) {
+            $encoded['groupDescription'] = $description;
+        }
+
+        return $encoded;
     }
 
     /** @throws UnexpectedValueException */
@@ -476,7 +497,8 @@ class CachedRuleCatalog implements IRuleCatalog
                 conditionExpression: self::field($row, 'conditionExpression', '?string'),
                 sortOrder: self::field($row, 'sortOrder', 'int'),
                 active: self::field($row, 'active', 'bool'),
-                scenario: self::field($row, 'scenario', '?string')
+                scenario: self::field($row, 'scenario', '?string'),
+                groupDescription: array_key_exists('groupDescription', $row) ? self::field($row, 'groupDescription', '?string') : null
             );
         } catch (InvalidArgumentException $e) {
             throw new UnexpectedValueException('a document requirement is not valid: ' . $e->getMessage(), previous: $e);

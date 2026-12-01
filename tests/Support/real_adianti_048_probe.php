@@ -44,9 +44,9 @@ foreach ($cases as $label => $case) {
             } else {
                 $criteria = Spec::toCriteria($spec);
             }
-        } elseif ($case['type'] === 'virttus') {
-            // RN-07 (d): the raw subselect as the Virttus writes it, and the same through inSubquery()
-            [$column, $raw, $spec] = Module36Cases::virttusSubquery($case);
+        } elseif ($case['type'] === 'real_consumer') {
+            // RN-07 (d): the raw subselect as the real consumer writes it, and the same through inSubquery()
+            [$column, $raw, $spec] = Module36Cases::realConsumerSubquery($case);
             $criteria = $case['form'] === 'raw' ? new Adianti\Database\TCriteria() : Spec::toCriteria($spec);
             if ($case['form'] === 'raw') {
                 $criteria->add(new Adianti\Database\TFilter($column, 'IN', $raw));

@@ -8,7 +8,9 @@
 -- table created by an earlier DDL keeps working untouched. The additive
 -- migration for such a table is at the end of this header, followed by
 -- the optional migration 2.13.0 (forward 060) of the audited writes:
--- the version of a rule and its history, written by RuleCatalogEditor.
+-- the version of a rule and its history, written by RuleCatalogEditor,
+-- and by the optional migration 2.17.0 (forward 066): the description of
+-- a document requirement group.
 --
 -- Portable ANSI SQL: no schema, no dialect types, unquoted identifiers.
 -- Only the columns the engine reads are declared; a consumer table may
@@ -102,6 +104,83 @@
 -- hand). A trigger that makes the history append-only, or that forbids
 -- writing business_rule outside the editor, is not portable: see the
 -- PostgreSQL example of the header of feature_flags.ansi.sql.
+--
+-- Additive migration 2.17.0 (forward 066): the description of a document
+-- requirement group, the label an application shows for a pending
+-- document. Optional: nothing of the library changes for an application
+-- that does not run it, and the tables below stay as they are. Run it
+-- once, on a table of this DDL or of an earlier one (PostgreSQL, MySQL,
+-- MariaDB and SQLite accept it), then pass
+-- columns: PdoRuleCatalog::COLUMNS_SINCE_2_17 (merged with any other
+-- mapping): every document requirement read carries the description of
+-- its group (DocumentRuleDefinition::getGroupDescription(); NULL or empty
+-- = none). A table that already has the column under another name maps
+-- it with ['group_description' => '<real column>']:
+--
+--   ALTER TABLE document_requirement_group ADD COLUMN description VARCHAR(255);
+--
+-- Additive migration 2.17.0 (forward 067): audited, versioned writes to
+-- the document requirement matrix. DocumentRequirementEditor, through
+-- PdoDocumentRequirementStore, writes document_requirement_group and
+-- document_requirement and keeps every version of a group or of a
+-- requirement in document_requirement_change, in the shape of
+-- business_rule_change: one row per version, with the full photo of the
+-- row (snapshot, the canonical JSON of DocumentRequirementSnapshot; a
+-- requirement carries the code, the scope and the scenario of its group),
+-- its hash, the kind of the change, the columns it changed (NULL for
+-- baseline), the reason, the origin, the instant and the actor.
+-- entity_kind is group or requirement; entity_key is the code of the
+-- group, or the natural key of the requirement as the JSON array of the
+-- group code, the document type code and the alternative set code
+-- (["rent_docs","RG",null]: DocumentRequirementKey::toString()), never
+-- its numeric id. Optional: nothing of the library changes for an
+-- application that does not run it (PdoRuleCatalog reads the matrix with
+-- the same SQL), and it is independent of the migration 2.13.0. Run it
+-- once (PostgreSQL, MySQL 8.0.16+, MariaDB and SQLite accept the column
+-- CHECK of ADD COLUMN), then write through
+-- PdoDocumentRequirementStore::forCatalog(). Every existing row gets
+-- version 1 and no history: DocumentRequirementEditor::adopt(), or its
+-- first change through the editor, records its baseline. With the
+-- description of a group mapped (the migration 2.17.0 of forward 066,
+-- above), the editor also keeps and changes it; mapped after the history
+-- exists, raise the version of the groups that have a description
+-- (... SET version = version + 1 WHERE description IS NOT NULL), then
+-- adopt() records their baselines with it:
+--
+--   ALTER TABLE document_requirement_group ADD COLUMN version INTEGER DEFAULT 1 NOT NULL CHECK (version >= 1);
+--
+--   ALTER TABLE document_requirement ADD COLUMN version INTEGER DEFAULT 1 NOT NULL CHECK (version >= 1);
+--
+--   CREATE TABLE IF NOT EXISTS document_requirement_change (
+--       change_id                VARCHAR(26)    NOT NULL,
+--       entity_kind              VARCHAR(20)    NOT NULL,
+--       entity_key               VARCHAR(400)   NOT NULL,
+--       version                  INTEGER        NOT NULL,
+--       change_kind              VARCHAR(20)    NOT NULL,
+--       snapshot                 TEXT           NOT NULL,
+--       snapshot_hash            VARCHAR(71)    NOT NULL,
+--       changed_fields           VARCHAR(2000),
+--       reason                   VARCHAR(1000)  NOT NULL,
+--       origin                   VARCHAR(20)    NOT NULL,
+--       changed_at               VARCHAR(26)    NOT NULL,
+--       changed_by               VARCHAR(120),
+--       CONSTRAINT pk_document_requirement_change PRIMARY KEY (change_id),
+--       CONSTRAINT uq_drc_version UNIQUE (entity_kind, entity_key, version),
+--       CONSTRAINT chk_drc_version CHECK (version >= 1),
+--       CONSTRAINT chk_drc_entity CHECK (entity_kind IN ('group', 'requirement')),
+--       CONSTRAINT chk_drc_kind CHECK (change_kind IN ('baseline', 'update', 'activate', 'deactivate'))
+--   );
+--
+-- The conventions of business_rule_change hold (ULID, UTC instant,
+-- origin, actor, append-only, findDrift() as the portable safety net).
+-- The effective state of a requirement is its own AND the one of its
+-- group: switching a group off writes no revision of its requirements.
+-- The editor never creates nor deletes a row of the matrix, and never
+-- changes the code, scope or scenario of a group nor the group, document
+-- type or alternative set of a requirement: those come by a migration of
+-- the application, then adopt(). A NULL alternative_set_code is not
+-- unique in most databases (uq_dr): the store refuses a key held by two
+-- rows instead of writing either.
 -- =====================================================================
 
 CREATE TABLE business_rule (

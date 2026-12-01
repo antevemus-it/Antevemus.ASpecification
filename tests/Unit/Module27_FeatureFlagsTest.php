@@ -172,8 +172,8 @@ final class Module27ProbeStore implements IFeatureFlagStore
 /**
  * Module 27 - Feature flags declared in code, with targeting and an audit trail (forward 034, 2.1.0).
  *
- * - D2: FeatureFlagDefinition (code in the format of the Virttus CHECK, texts, origin, target) and
- *   FeatureFlagRegistry (one place, invalid and duplicate codes refused, the Virttus REGISTRY shape)
+ * - D2: FeatureFlagDefinition (code in the format of the CHECK of the real consumer, texts, origin, target) and
+ *   FeatureFlagRegistry (one place, invalid and duplicate codes refused, the REGISTRY shape of the real consumer)
  * - RN-02: the same contract battery runs against InMemoryFeatureFlagStore and PdoFeatureFlagStore
  *   over the reference DDL (SQLite in memory; PostgreSQL 17, MySQL 8.4 and MariaDB 11.4 when
  *   ASPEC_PDO_{PGSQL,MYSQL,MARIADB}_DSN are set, as run_portability.sh does), with the same results
@@ -268,8 +268,8 @@ class Module27_FeatureFlagsTest extends TestCase
         $this->assertFalse($registry->has('beta_flag'));
         $this->assertEquals(null, $registry->get('beta_flag'));
 
-        // O formato do REGISTRY da Virttus (chaves snake_case) entra direto
-        $virttus = FeatureFlagRegistry::fromArray([
+        // O formato do REGISTRY do consumidor real (chaves snake_case) entra direto
+        $realConsumer = FeatureFlagRegistry::fromArray([
             'renovacao_aviso_imobiliaria' => [
                 'name' => 'Aviso de vencimento/renovação às imobiliárias',
                 'category' => 'notificacao_externa',
@@ -281,7 +281,7 @@ class Module27_FeatureFlagsTest extends TestCase
             ],
             'pendencias_aviso_imobiliaria' => ['name' => 'Aviso diário de pendências às imobiliárias', 'origin' => 'task 0031'],
         ]);
-        $definition = $virttus->get('renovacao_aviso_imobiliaria');
+        $definition = $realConsumer->get('renovacao_aviso_imobiliaria');
         $this->assertEquals('As imobiliárias passarão a receber e-mail.', $definition?->impactOn);
         $this->assertEquals('task 0033', $definition?->origin);
         $this->assertEquals('notificacao_externa', $definition?->category);
@@ -1036,7 +1036,7 @@ class Module27_FeatureFlagsTest extends TestCase
     /**
      * Tabela de chaves com id gerado, booleano nativo/inteiro, exclusão lógica e carimbos locais, e uma
      * trilha de auditoria compartilhada com outras configurações (valores fixos de escopo, 'true'/'false'
-     * em texto, id gerado pelo banco): o formato do script 41 da Virttus, em nomes neutros.
+     * em texto, id gerado pelo banco): o formato do script 41 do consumidor real, em nomes neutros.
      */
     private function testPdoSharedAuditTable(): void
     {

@@ -1,6 +1,6 @@
 {
-    "key": "virttus.rental_guarantee_quote",
-    "version": 2,
+    "key": "real_consumer.rental_guarantee_quote",
+    "version": 1,
     "regions": [
         {
             "name": "progress",
@@ -89,8 +89,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 1
+                    ]
                 },
                 {
                     "name": "calculation_done",
@@ -160,8 +159,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 2
+                    ]
                 },
                 {
                     "name": "pending_scoring_analysis",
@@ -191,8 +189,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 14
+                    ]
                 },
                 {
                     "name": "pending_income_adjustment",
@@ -212,8 +209,7 @@
                                 "message": "The quote has an open pending item: resolve it before moving the quote forward."
                             }
                         }
-                    ],
-                    "code": 17
+                    ]
                 },
                 {
                     "name": "policy_restrictions",
@@ -244,8 +240,7 @@
                                 }
                             }
                         }
-                    ],
-                    "code": 21
+                    ]
                 },
                 {
                     "name": "under_review",
@@ -295,14 +290,12 @@
                                 "message": "The quote has an open pending item: resolve it before moving the quote forward."
                             }
                         }
-                    ],
-                    "code": 3
+                    ]
                 },
                 {
                     "name": "cancelled",
                     "final": true,
-                    "transitions": [],
-                    "code": 13
+                    "transitions": []
                 },
                 {
                     "name": "awaiting_client_documents",
@@ -327,8 +320,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 18
+                    ]
                 },
                 {
                     "name": "awaiting_documents",
@@ -383,8 +375,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 5
+                    ]
                 },
                 {
                     "name": "awaiting_hiring_proposal",
@@ -404,8 +395,7 @@
                                 "message": "The quote has an open pending item: resolve it before moving the quote forward."
                             }
                         }
-                    ],
-                    "code": 10
+                    ]
                 },
                 {
                     "name": "proposal_sent",
@@ -480,8 +470,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 8
+                    ]
                 },
                 {
                     "name": "approve_proposal_quotation",
@@ -506,8 +495,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 19
+                    ]
                 },
                 {
                     "name": "rejected_by_scoring",
@@ -517,8 +505,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 15
+                    ]
                 },
                 {
                     "name": "awaiting_proof_of_life",
@@ -538,19 +525,16 @@
                                 "message": "The quote has an open pending item: resolve it before moving the quote forward."
                             }
                         }
-                    ],
-                    "code": 6
+                    ]
                 },
                 {
                     "name": "awaiting_signatures",
-                    "transitions": [],
-                    "code": 7
+                    "transitions": []
                 },
                 {
                     "name": "completed",
                     "final": true,
-                    "transitions": [],
-                    "code": 9
+                    "transitions": []
                 },
                 {
                     "name": "approved_with_scoring_restriction",
@@ -635,8 +619,7 @@
                                 "message": "The quote has an open pending item: resolve it before moving the quote forward."
                             }
                         }
-                    ],
-                    "code": 16
+                    ]
                 },
                 {
                     "name": "awaiting_approval",
@@ -686,14 +669,12 @@
                                 "message": "The quote has an open pending item: resolve it before moving the quote forward."
                             }
                         }
-                    ],
-                    "code": 4
+                    ]
                 },
                 {
                     "name": "rejected",
                     "final": true,
-                    "transitions": [],
-                    "code": 12
+                    "transitions": []
                 },
                 {
                     "name": "approved",
@@ -718,8 +699,7 @@
                             "event": "CANCEL",
                             "target": "cancelled"
                         }
-                    ],
-                    "code": 11
+                    ]
                 }
             ]
         },
@@ -745,86 +725,7 @@
                             "event": "RESOLVE_PENDING",
                             "target": "none"
                         }
-                    ],
-                    "code": 20
-                }
-            ]
-        },
-        {
-            "name": "sla",
-            "initial": "idle",
-            "states": [
-                {
-                    "name": "idle",
-                    "transitions": [
-                        {
-                            "id": "sla_start",
-                            "event": "COMPLETE_CALCULATION",
-                            "target": "running",
-                            "guard": {
-                                "guard": "spec",
-                                "params": {
-                                    "document": {
-                                        "v": 1,
-                                        "spec": {
-                                            "t": "property",
-                                            "p": "product",
-                                            "s": {
-                                                "t": "eq",
-                                                "v": "standard"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        {
-                            "id": "sla_not_applicable",
-                            "event": "COMPLETE_CALCULATION"
-                        }
                     ]
-                },
-                {
-                    "name": "running",
-                    "deadline": {
-                        "after": "P2D",
-                        "event": "SLA_BREACHED",
-                        "pausedWhile": {
-                            "guard": "inState",
-                            "params": {
-                                "state": "pending.open"
-                            }
-                        }
-                    },
-                    "transitions": [
-                        {
-                            "id": "sla_met",
-                            "event": "SEND_PROPOSAL",
-                            "target": "met"
-                        },
-                        {
-                            "id": "sla_breached",
-                            "event": "SLA_BREACHED",
-                            "target": "breached"
-                        },
-                        {
-                            "id": "sla_stopped",
-                            "event": "CANCEL",
-                            "target": "stopped"
-                        }
-                    ]
-                },
-                {
-                    "name": "met",
-                    "final": true
-                },
-                {
-                    "name": "breached",
-                    "final": true
-                },
-                {
-                    "name": "stopped",
-                    "final": true
                 }
             ]
         }

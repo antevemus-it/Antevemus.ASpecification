@@ -408,7 +408,7 @@ final class AncestorPrivateStateEqualityTest extends TestCase
             }
             $reflection = new ReflectionClass($class);
             // An anonymous class takes the name of its parent: one declared by a test (the transcription of the
-            // Evaluator of the Virttus in Module 36, 2.5.0) is not a class of src/, whatever the order of the tests
+            // Evaluator of the real consumer in Module 36, 2.5.0) is not a class of src/, whatever the order of the tests
             if ($reflection->isAnonymous() && !str_starts_with((string) $reflection->getFileName(), $src)) {
                 continue;
             }

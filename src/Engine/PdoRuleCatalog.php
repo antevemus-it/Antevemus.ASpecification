@@ -6,6 +6,7 @@ namespace Antevemus\ASpecification\Engine;
 
 use Antevemus\ASpecification\Contracts\Engine\IRuleCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleDefinition;
+use Antevemus\ASpecification\Contracts\Engine\IRuleStateCatalog;
 use Antevemus\ASpecification\Contracts\Engine\IRuleTypeCatalog;
 use Antevemus\ASpecification\Engine\Exceptions\LegacyVocabularyException;
 use Antevemus\ASpecification\Engine\Exceptions\RuleEngineException;
@@ -71,6 +72,18 @@ use PDOStatement;
  *   `[...PdoRuleCatalog::COLUMNS_SINCE_2_4, ...PdoRuleCatalog::COLUMNS_SINCE_2_13]`), and every rule read carries it
  *   (RuleDefinition::getVersion()); the engine then stamps it on the failures of the rule (`rule_version`). The
  *   message that refuses an unknown column keeps listing the columns of 2.12.0
+ * - findRulesByTypeWithInactive() (IRuleStateCatalog, 2.17.0, forward 066, D1): the rules of one type, active and
+ *   inactive, in ONE query: the predicates of findRulesByType() without `active = 'Y'`, the validity window of
+ *   withAsOf() applied to the inactive rows only (`active = 'Y' OR (window)`), `active` read in the row (a rule is
+ *   active when its column is `'Y'`, the criterion of the active reads); the hydrated rows go through
+ *   InMemoryRuleCatalog::findRulesByTypeWithInactive() (reference_date on the inactive ones, exact product/plan,
+ *   order), so both catalogs answer alike by construction. RulePrecedence::findRuleState() reads it
+ * - `group_description` (2.17.0, forward 066, D5): the description of a document requirement group, the label of a
+ *   pending document (the additive migration 2.17.0 of the header of the reference DDL). Absent by default, so that
+ *   the SQL of findDocumentRules() stays that of 2.16.0; a table that has it says so with
+ *   `columns: PdoRuleCatalog::COLUMNS_SINCE_2_17` (merged with any other mapping), and every requirement read
+ *   carries it (DocumentRuleDefinition::getGroupDescription()). The message that refuses an unknown column keeps
+ *   listing the columns of 2.12.0
  *
  * Applicability lives in the columns `product_code`, `plan_code`, `valid_from`, `valid_until`: entries
  * under those four keys (or their Portuguese names of 1.6.x) inside the `parameters` JSON are dropped on
@@ -79,14 +92,14 @@ use PDOStatement;
  * Date columns must come back as ISO dates (`YYYY-MM-DD`), which is the default of every PDO driver
  * except Oracle (set `NLS_DATE_FORMAT` there).
  *
- * @version    2.13.0
+ * @version    2.17.0
  * @package    Antevemus\ASpecification
  * @subpackage Engine
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
  * @copyright  Copyright (c) 2025-2026 Antevemus Soluções Inovadoras em TI Ltda.
  * @license    MIT
  */
-class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
+class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog, IRuleStateCatalog
 {
     /** Default table names by role, mirroring the reference DDL. */
     public const DEFAULT_TABLES = [
@@ -134,6 +147,19 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
     /** Canonical columns read from the document requirement group table. */
     public const GROUP_COLUMNS = ['id', 'code', 'scope', 'scenario', 'sort_order', 'active'];
 
+    /**
+     * Canonical columns of the document requirement group table added by the migration 2.17.0 of the reference DDL
+     * (absent by default): `group_description`, read from the group table under its own canonical name, because
+     * `description` names the column of the rule table.
+     */
+    public const GROUP_COLUMNS_SINCE_2_17 = ['group_description'];
+
+    /**
+     * Column map of a group table migrated to 2.17.0 (forward 066, D5): the description of a requirement group, read
+     * from its `description` column. Pass it as `$columns` (merged with any other mapping).
+     */
+    public const COLUMNS_SINCE_2_17 = ['group_description' => 'description'];
+
     /** Canonical columns read from the document requirement table. */
     public const REQUIREMENT_COLUMNS = [
         'id', 'group_id', 'document_type_code', 'requirement_mode', 'alternative_set_code',
@@ -160,8 +186,8 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
      *                                      roles keep the default
      * @param array<string, string|null> $columns Real column names by canonical column; missing columns keep
      *                                       the canonical name (see legacyPortugueseColumns()); the columns
-     *                                       of RULE_COLUMNS_SINCE_2_4 and RULE_COLUMNS_SINCE_2_13 are absent unless
-     *                                       mapped (null = absent)
+     *                                       of RULE_COLUMNS_SINCE_2_4, RULE_COLUMNS_SINCE_2_13 and
+     *                                       GROUP_COLUMNS_SINCE_2_17 are absent unless mapped (null = absent)
      * @throws InvalidArgumentException When the schema, a role, a table, a canonical column or a real
      *                                  column name is not a plain SQL identifier or is unknown
      * @throws LegacyVocabularyException When a role is one of the Portuguese roles of 1.x
@@ -209,7 +235,9 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
         $known = self::canonicalColumns();
         $map = array_combine($known, $known);
         foreach ($columns as $canonical => $real) {
-            $optional = in_array($canonical, self::RULE_COLUMNS_SINCE_2_4, true) || in_array($canonical, self::RULE_COLUMNS_SINCE_2_13, true);
+            $optional = in_array($canonical, self::RULE_COLUMNS_SINCE_2_4, true)
+                || in_array($canonical, self::RULE_COLUMNS_SINCE_2_13, true)
+                || in_array($canonical, self::GROUP_COLUMNS_SINCE_2_17, true);
             if (!is_string($canonical) || (!$optional && !in_array($canonical, $known, true))) {
                 throw new InvalidArgumentException(sprintf(
                     'Unknown rule catalog column "%s". Expected one of: %s.',
@@ -334,8 +362,8 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
     }
 
     /**
-     * Returns the real column name of every canonical column (a column of RULE_COLUMNS_SINCE_2_4 or
-     * RULE_COLUMNS_SINCE_2_13 only when it is mapped).
+     * Returns the real column name of every canonical column (a column of RULE_COLUMNS_SINCE_2_4,
+     * RULE_COLUMNS_SINCE_2_13 or GROUP_COLUMNS_SINCE_2_17 only when it is mapped).
      *
      * @return array<string, string>
      */
@@ -402,22 +430,59 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
     }
 
     /**
+     * {@inheritdoc}
+     *
+     * One query: the predicates of findRulesByType() without `active = 'Y'`, the validity window of withAsOf() only
+     * for the inactive rows (`active = 'Y' OR (window)`); `active` is read in the row and a rule is active when it
+     * is `'Y'`; the hydrated rows go through InMemoryRuleCatalog::findRulesByTypeWithInactive() (2.17.0, forward
+     * 066, D1).
+     */
+    public function findRulesByTypeWithInactive(string $scope, string $ruleType, array $filters = []): array
+    {
+        $params = [':scope' => $scope, ':rule_type' => $ruleType];
+        $where = $this->scopeAndApplicability($scope, $filters, $params, false);
+        $where[] = $this->column('rule_type') . ' = :rule_type';
+        $window = [];
+        $this->addValidityWindow($window, $params);
+        if ($window !== []) {
+            $where[] = '(' . $this->column('active') . " = 'Y' OR (" . implode(' AND ', $window) . '))';
+        }
+
+        $sql = sprintf(
+            'SELECT %s FROM %s WHERE %s ORDER BY %s DESC, %s',
+            $this->ruleSelectList(),
+            $this->tables['rule'],
+            implode(' AND ', $where),
+            $this->column('priority'),
+            $this->column('code')
+        );
+
+        $rules = [];
+        foreach ($this->fetchAll($sql, $params) as $row) {
+            $row['active'] = is_string($row['active'] ?? null) && $row['active'] === 'Y';
+            $rules[] = RuleDefinition::fromArray($this->normalizeRuleRow($row));
+        }
+
+        return (new InMemoryRuleCatalog($rules))->findRulesByTypeWithInactive($scope, $ruleType, $filters);
+    }
+
+    /**
      * Predicates shared by the rule queries (2.5.0, extracted from findRules()): active, scope (or global),
      * product and plan (a filter value narrows to the unrestricted rows and the ones restricted to it) and
-     * the validity window of withAsOf().
+     * the validity window of withAsOf(). Without `$activeOnly` (2.17.0, findRulesByTypeWithInactive()), neither
+     * the active predicate nor the validity window: the caller adds the window for the inactive rows.
      *
      * @param string $scope Operational scope (bound as :scope by the caller)
      * @param array<string, mixed> $filters Validation context (reserved keys only)
      * @param array<string, string> $params Bound parameters, extended in place
+     * @param bool $activeOnly The active rows within the window of withAsOf() (true), or every row (false)
      * @return list<string>
      */
-    private function scopeAndApplicability(string $scope, array $filters, array &$params): array
+    private function scopeAndApplicability(string $scope, array $filters, array &$params, bool $activeOnly = true): array
     {
         $scopeColumn = $this->column('scope');
-        $where = [
-            $this->column('active') . " = 'Y'",
-            "({$scopeColumn} = :scope OR {$scopeColumn} IS NULL OR {$scopeColumn} = '')",
-        ];
+        $where = $activeOnly ? [$this->column('active') . " = 'Y'"] : [];
+        $where[] = "({$scopeColumn} = :scope OR {$scopeColumn} IS NULL OR {$scopeColumn} = '')";
 
         foreach (self::FILTER_COLUMNS as $key) {
             $column = $this->column($key);
@@ -431,7 +496,9 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
             }
         }
 
-        $this->addValidityWindow($where, $params);
+        if ($activeOnly) {
+            $this->addValidityWindow($where, $params);
+        }
 
         return $where;
     }
@@ -477,6 +544,10 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
             $this->selectColumn('t', 'sort_order'),
             $this->selectColumn('t', 'active'),
         ];
+        if (isset($this->columns['group_description'])) {
+            // 2.17.0 (forward 066, D5): the label of the group, last, so that the SQL without the mapping is that of 2.16.0
+            $select[] = $this->selectColumn('g', 'group_description');
+        }
 
         $sql = sprintf(
             'SELECT %s FROM %s g INNER JOIN %s t ON t.%s = g.%s WHERE %s ORDER BY t.%s, g.%s, g.%s, t.%s',
@@ -503,7 +574,7 @@ class PdoRuleCatalog implements IRuleCatalog, IRuleTypeCatalog
     /**
      * Adds the validity window of withAsOf() to a rule query, when set.
      *
-     * @param list<string> $where Predicates, extended in place
+     * @param list<string> $where Predicates, extended in place (two: valid_from, valid_until)
      * @param array<string, string> $params Bound parameters, extended in place
      */
     private function addValidityWindow(array &$where, array &$params): void

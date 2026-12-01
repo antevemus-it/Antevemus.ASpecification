@@ -36,7 +36,7 @@ src/
 │   │                         # v2.11.0: Traits/ (os onze traits do PdoRepository: comandos, consultas, configuração, hooks, leituras, operações em conjunto, relacionamentos, gravações, remoções), PdoDriverLimits
 │   └── Serialization/        # JsonEntitySerializer (o serializer nativo do PHP saiu na v2.0.0)
 ├── Concurrent/                # SemaphoreSynchronizer, FileLockSynchronizer
-├── Engine/                    # DynamicSpecificationEngine, RuleEngineVerdict, RuleCompilationWarning, PdoRuleCatalog, Builders; RulePrecedence (v2.5.0); RuleCatalogEditor, PdoRuleCatalogStore, InMemoryRuleCatalogStore, RuleSnapshot, RuleRevision, RuleDrift (v2.13.0: escrita auditada)
+├── Engine/                    # DynamicSpecificationEngine, RuleEngineVerdict, RuleCompilationWarning, PdoRuleCatalog, Builders; RulePrecedence (v2.5.0); RuleCatalogEditor, PdoRuleCatalogStore, InMemoryRuleCatalogStore, RuleSnapshot, RuleRevision, RuleDrift (v2.13.0: escrita auditada); RuleState, RuleStateKind, RuleRestriction (v2.17.0: o estado de uma regra); DocumentRequirementEditor, PdoDocumentRequirementStore, InMemoryDocumentRequirementStore, DocumentRequirementKey, DocumentRequirementSnapshot, DocumentRequirementRevision, DocumentRequirementDrift (v2.17.0: escrita auditada da matriz de documentos)
 │   ├── Exceptions/           # RuleEngineException, MissingRuleHandlerException, LegacyVocabularyException (v2.0.0)
 │   ├── RuleAction.php        # Enum: BLOCK, WARN, LOG
 │   └── DocumentRequirementMode.php # Enum: ALL, ANY, ONE_OF_SET
@@ -87,7 +87,7 @@ src/
 │   ├── RetryAfter.php        # retry-after-ms / Retry-After (segundos ou data HTTP) lidos de forma estrita; HttpErrorClassification (v2.12.0)
 │   ├── CallableDataSource.php # Qualquer callable síncrono; DataSourceRegistry, IDataCache, InMemoryDataCache
 │   └── AsyncDataSource.php   # Envia uma vez, consulta depois (v2.5.0): AsyncPoll, IAsyncTicketStore, stores InMemory e Callable; Exceptions/DataPendingException
-├── Cache/                     # Cache PSR-16 compartilhado (Módulo 43, v2.8.0): CachedRuleCatalog, CachedRuleTypeCatalog, CachedFeatureFlagStore, CachedPartitionIndex, PdoCatalogVersion, CacheKeys; Exceptions/CacheFailureException
+├── Cache/                     # Cache PSR-16 compartilhado (Módulo 43, v2.8.0): CachedRuleCatalog, CachedRuleTypeCatalog, CachedRuleStateCatalog (v2.17.0), CachedFeatureFlagStore, CachedPartitionIndex, PdoCatalogVersion, MemoizedCatalogVersion (v2.17.0), CacheKeys; Exceptions/CacheFailureException
 ├── FeatureFlags/              # Feature flags declaradas (Módulo 27, v2.1.0): FeatureFlags, FeatureFlagRegistry, FeatureFlagDefinition, FeatureEnabledSpecification, FeatureFlagReason; FeatureFlagChangeKind (v2.3.0)
 │   ├── Exceptions/           # FeatureFlagException, FeatureFlagStoreException, StaleFeatureFlagException, UndeclaredFeatureFlagException...
 │   └── PdoFeatureFlagStore.php # IFeatureFlagStore sobre as tabelas de resources/sql/feature_flags.ansi.sql (ou existentes); InMemoryFeatureFlagStore

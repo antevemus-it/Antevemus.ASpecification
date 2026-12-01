@@ -37,7 +37,7 @@ use Random\Randomizer;
  */
 final class Module45Answers
 {
-    public const QUOTE_FIXTURE = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v1.json';
+    public const QUOTE_FIXTURE = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v1.json';
 
     public const DDL_2_9 = __DIR__ . '/../Fixtures/state_machine/state_machine.2.9.ansi.sql';
 

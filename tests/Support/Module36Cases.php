@@ -188,7 +188,7 @@ final class Module36Cases
     }
 
     /**
-     * RN-07 (d): five of the single-table subqueries of the Virttus (d4ef0f5), as written there with the raw
+     * RN-07 (d): five of the single-table subqueries of the real consumer (d4ef0f5), as written there with the raw
      * `NOESC:(SELECT ...)` of TFilter and as Spec::inSubquery(), by case id: [outer column, raw value, spec].
      * The sources: AflowEngineProcessList:72 (and the five other copies), BusinessConsultantList:241,
      * PessoaList:285, PessoaList:271 and RentalUnitList:378.
@@ -196,7 +196,7 @@ final class Module36Cases
      * @param array{id: string, value: int|string} $case
      * @return array{0: string, 1: string, 2: ISpecification}
      */
-    public static function virttusSubquery(array $case): array
+    public static function realConsumerSubquery(array $case): array
     {
         $v = $case['value'];
 

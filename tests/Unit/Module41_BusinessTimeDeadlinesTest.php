@@ -64,10 +64,10 @@ final class Module41_BusinessTimeDeadlinesTest extends TestCase
 {
     private const CASES = __DIR__ . '/../Fixtures/state_machine/business_time/cases.json';
 
-    private const QUOTE_FIXTURE = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v1.json';
+    private const QUOTE_FIXTURE = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v1.json';
 
     /** Fingerprints measured on the 2.6 line (main before this release), literal: they must never change. */
-    private const QUOTE_FINGERPRINT = '425491b681f0218a79421efbd0f0ede72161a150776a632e29ba15aa944c262d';
+    private const QUOTE_FINGERPRINT = '682aa744348045549d76706220e3cc1aefb8db99f0fbf7ddf6ef9af6def8c9c5';
 
     private const CLAIM_FINGERPRINT = '8d37653807b272b6561275ac998e030b84277015d604449901180e4d408bbb06';
 

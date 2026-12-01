@@ -20,7 +20,9 @@ use PHPUnit\Framework\TestCase;
  * number of PHP blocks of each page is the one declared below, with its cause; (f) each README has exactly
  * one PHP block, the first use of getting-started/index, and stays below 40 000 bytes; (g) the first use runs;
  * (h) nothing of the internal line leaks to a public page or README: no Reversa or internal docs/ path, no
- * Azure DevOps link, and no relative link outside the language folders but to the public root files.
+ * Azure DevOps link, and no relative link outside the language folders but to the public root files;
+ * (i) no published file (every text file under the paths a release publishes) names the real consumer of
+ * the library: public material refers to it as "the real consumer" (since 2026-12-01).
  *
  * It is a PHPUnit-only test, not a module of tests/run_all.php (36 suites since 2.8.0).
  *
@@ -44,7 +46,7 @@ final class DocumentationTreeTest extends TestCase
      * block of example 16.1 (new in 2.6.0, forward 045: the stage transport hook), plus the three blocks of
      * example 23 and the two of example 14.11 (new in 2.7.0: the state machine for a real consumer and the
      * deadlines in business time), plus the block of example 5.1 (new in 2.8.0: the write-behind hybrid repository)
-     * and the two blocks of examples 23 and 23.1 of the caching page (new in 2.8.0: the shared PSR-16 cache), plus the blocks of examples 1.1 and 12.1 (new in 2.9.0: the integer leaves, run by Module 44), plus the four blocks of example 24 (new in 2.10.0: adopting the state machine in a running system, run by Module 45), plus the block of example 16.2 (new in 2.12.0: the reason and the retry delay of a failed HTTP call, run by Module 46), plus the four blocks of examples 25 to 25.3 (new in 2.13.0: audited, versioned writes to the rule catalog, run by Module 47), plus the four blocks of examples 26 to 26.3 (new in 2.14.0: the messaging hook between modules, run by Module 48), plus the five blocks of examples 27 to 27.4 (new in 2.15.0: writing a broker satellite against the contract battery, run by Module 49), plus the four blocks of examples 26.4, 26.5, 18.2 and 14.8 (new in 2.16.0: the dispatchers of the three outboxes one at a time with a lease lock, and their retention, run by Module 50).
+     * and the two blocks of examples 23 and 23.1 of the caching page (new in 2.8.0: the shared PSR-16 cache), plus the blocks of examples 1.1 and 12.1 (new in 2.9.0: the integer leaves, run by Module 44), plus the four blocks of example 24 (new in 2.10.0: adopting the state machine in a running system, run by Module 45), plus the block of example 16.2 (new in 2.12.0: the reason and the retry delay of a failed HTTP call, run by Module 46), plus the four blocks of examples 25 to 25.3 (new in 2.13.0: audited, versioned writes to the rule catalog, run by Module 47), plus the four blocks of examples 26 to 26.3 (new in 2.14.0: the messaging hook between modules, run by Module 48), plus the five blocks of examples 27 to 27.4 (new in 2.15.0: writing a broker satellite against the contract battery, run by Module 49), plus the four blocks of examples 26.4, 26.5, 18.2 and 14.8 (new in 2.16.0: the dispatchers of the three outboxes one at a time with a lease lock, and their retention, run by Module 50), plus the blocks of examples 22.4 and 23.2 (new in 2.17.0: the state of a rule, the label of a document group and the version of the catalog read once per window, run by Module 51), plus the two blocks of examples 25.4 and 25.5 (new in 2.17.0: audited, versioned writes to the document requirement matrix, run by Module 52).
      */
     private const PHP_BLOCKS = [
         'getting-started/index' => 1,                         // the first use (2.5.1), also the only block of each README
@@ -62,8 +64,9 @@ final class DocumentationTreeTest extends TestCase
         'repositories/pdo-batch' => 1,                        // example 17.2
         'repositories/pdo-relationships' => 5,                // example 17.3
         'rule-engine/dynamic-rules' => 2,                     // example 7
-        'rule-engine/real-consumer' => 1,                     // example 22
+        'rule-engine/real-consumer' => 2,                     // example 22 and 22.4 (2.17.0, run by Module 51): the state of a rule, the label of a document group
         'rule-engine/audited-changes' => 4,                   // examples 25 to 25.3 (2.13.0, run by Module 47): versions and history, baseline and drift, change guard, versions that applied
+        'rule-engine/audited-document-matrix' => 2,           // examples 25.4 and 25.5 (2.17.0, run by Module 52): versions of groups and requirements, baseline, drift and change guard of the matrix
         'sql/query-visitor' => 1,                             // example 8
         'sql/tcriteria' => 1,                                 // example 9
         'sql/tcriteria-accents-and-subqueries' => 1,          // example 22.1
@@ -84,7 +87,7 @@ final class DocumentationTreeTest extends TestCase
         'messaging/writing-a-satellite' => 5,                 // examples 27 to 27.4 (2.15.0, run by Module 49): the battery on the reference, the didactic SQLite transport, source, bench and test class
         'feature-flags/index' => 2,                           // example 19
         'feature-flags/window-and-rollout' => 1,              // example 19.1
-        'caching/index' => 2,                                 // examples 23 and 23.1 (2.8.0), one each
+        'caching/index' => 3,                                 // examples 23 and 23.1 (2.8.0), one each, and 23.2 (2.17.0, run by Module 51): the version of the catalog read once per window
         'benchmarking/index' => 1,                            // example 6
     ];
 
@@ -96,6 +99,9 @@ final class DocumentationTreeTest extends TestCase
 
     /** The files of the repository root a page or a README may link to, besides the language folders. */
     private const PUBLIC_ROOT_FILES = ['README.md', 'README.pt-BR.md', 'CHANGELOG.md', 'ROADMAP.md', 'UPGRADE-2.0.md', 'UPGRADE-2.0.pt-BR.md', 'LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md'];
+
+    /** The paths a release publishes (phase 2 of the release procedure), files or folders; one missing from the tree is skipped. */
+    private const PUBLISHED_PATHS = ['src', 'tests', 'resources', 'docs/en', 'docs/pt-BR', 'composer.json', 'VERSION', 'CHANGELOG.md', 'README.md', 'README.pt-BR.md', 'ROADMAP.md', 'UPGRADE-2.0.md', 'UPGRADE-2.0.pt-BR.md', '.gitignore', '.gitattributes', 'phpunit.xml.dist', 'infection.json5', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE', '.github'];
 
     /**
      * The blocks whose Portuguese code may differ from the English one: none. Until 2.5.1, 12 of the 58 blocks of
@@ -109,8 +115,8 @@ final class DocumentationTreeTest extends TestCase
      */
     private const LOCALIZED_BLOCKS = [];
 
-    /** The 58 blocks of the examples of the former README, plus the first use, plus example 16.1 (2.6.0), plus example 23 and the two of example 14.11 (2.7.0), plus example 5.1 and the two caching examples (2.8.0), plus examples 1.1 and 12.1 (2.9.0), plus the four blocks of example 24 (2.10.0), plus example 16.2 (2.12.0), plus the four blocks of examples 25 to 25.3 (2.13.0), plus the four blocks of examples 26 to 26.3 (2.14.0), plus the five blocks of examples 27 to 27.4 (2.15.0), plus the four blocks of examples 26.4, 26.5, 18.2 and 14.8 (2.16.0). */
-    private const PHP_BLOCKS_TOTAL = 58 + 1 + 1 + 3 + 2 + 1 + 2 + 2 + 4 + 1 + 4 + 4 + 5 + 4;
+    /** The 58 blocks of the examples of the former README, plus the first use, plus example 16.1 (2.6.0), plus example 23 and the two of example 14.11 (2.7.0), plus example 5.1 and the two caching examples (2.8.0), plus examples 1.1 and 12.1 (2.9.0), plus the four blocks of example 24 (2.10.0), plus example 16.2 (2.12.0), plus the four blocks of examples 25 to 25.3 (2.13.0), plus the four blocks of examples 26 to 26.3 (2.14.0), plus the five blocks of examples 27 to 27.4 (2.15.0), plus the four blocks of examples 26.4, 26.5, 18.2 and 14.8 (2.16.0), plus examples 22.4 and 23.2 (2.17.0), plus the two blocks of examples 25.4 and 25.5 (2.17.0). */
+    private const PHP_BLOCKS_TOTAL = 58 + 1 + 1 + 3 + 2 + 1 + 2 + 2 + 4 + 1 + 4 + 4 + 5 + 4 + 2 + 2;
 
     // (a) -----------------------------------------------------------------------------------------------
 
@@ -300,6 +306,48 @@ final class DocumentationTreeTest extends TestCase
                 self::assertTrue($inside !== [] || in_array($relative, self::PUBLIC_ROOT_FILES, true), "{$file}: the link {$target} points to a public file ({$relative})");
             }
         }
+    }
+
+    // (i) -----------------------------------------------------------------------------------------------
+
+    public function testNoPublishedFileNamesTheRealConsumer(): void
+    {
+        // The name is built from pieces, so this file never holds it and is scanned like any other
+        $name = 'virt' . 'tus';
+        $root = self::root();
+        $scanned = 0;
+        $offenders = [];
+        foreach (self::PUBLISHED_PATHS as $path) {
+            $full = $root . '/' . $path;
+            if (is_file($full)) {
+                $files = [$full];
+            } elseif (is_dir($full)) {
+                $files = [];
+                $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($full, \FilesystemIterator::SKIP_DOTS));
+                foreach ($iterator as $file) {
+                    $files[] = $file->getPathname();
+                }
+            } else {
+                continue;
+            }
+            foreach ($files as $file) {
+                $relative = substr($file, strlen($root) + 1);
+                if (str_contains('/' . $relative, '/vendor/')) {
+                    continue;
+                }
+                $text = (string) file_get_contents($file);
+                if (str_contains($text, "\0")) {
+                    continue; // binary
+                }
+                $scanned++;
+                if (stripos($relative, $name) !== false || stripos($text, $name) !== false) {
+                    $offenders[] = $relative;
+                }
+            }
+        }
+        self::assertGreaterThan(500, $scanned, 'the published paths were walked');
+        sort($offenders);
+        self::assertSame([], $offenders, 'published files that name the real consumer instead of calling it "the real consumer"');
     }
 
     // ---------------------------------------------------------------------------------------------------

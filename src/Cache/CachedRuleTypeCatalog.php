@@ -18,14 +18,18 @@ use Psr\SimpleCache\CacheInterface;
  * the reserved filters), so RulePrecedence::findRule() keeps its one query, now once per TTL.
  * CachedRuleCatalog::decorate() returns this class when the catalog allows it.
  *
- * @version    2.8.0
+ * Since 2.17.0 (forward 066, D3) the class is no longer final: CachedRuleStateCatalog extends it for a catalog that
+ * also implements IRuleStateCatalog, so that the decorator of InMemoryRuleCatalog and PdoRuleCatalog is still an
+ * instance of this class. Nothing else changed.
+ *
+ * @version    2.17.0
  * @package    Antevemus\ASpecification
  * @subpackage Cache
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
  * @copyright  Copyright (c) 2025-2026 Antevemus Soluções Inovadoras em TI Ltda.
  * @license    MIT
  */
-final class CachedRuleTypeCatalog extends CachedRuleCatalog implements IRuleTypeCatalog
+class CachedRuleTypeCatalog extends CachedRuleCatalog implements IRuleTypeCatalog
 {
     /**
      * Same parameters as CachedRuleCatalog::__construct(), with a catalog that implements IRuleTypeCatalog.

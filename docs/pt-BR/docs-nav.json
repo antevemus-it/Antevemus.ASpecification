@@ -106,6 +106,10 @@
         {
           "text": "Mudanças auditadas",
           "path": "rule-engine/audited-changes"
+        },
+        {
+          "text": "Matriz de documentos auditada",
+          "path": "rule-engine/audited-document-matrix"
         }
       ]
     },

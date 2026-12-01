@@ -60,7 +60,7 @@ use RuntimeException;
  * store), RN-09 (idempotência devolve o resultado original sem gravar nada), RN-10 (outbox: ordem,
  * falha, tentativas, mensagem sem stack trace), D12 (efeito síncrono desfaz tudo), D16 (instância
  * presa à versão + migração explícita), D18 (prazo → findDue → deliverDue com relógio injetado) e a
- * espinha da Virttus com a pendência registrada e resolvida.
+ * espinha do consumidor real com a pendência registrada e resolvida.
  *
  * Forward 025, fase 3 (1.9.0): início rejeitado por fonte de prazo inválida não grava nada; região
  * com prazo pausado fora do `findDue` nos dois stores; retomada com o saldo; `deliverDue` com
@@ -80,10 +80,10 @@ class Module18_StateMachineRunnerTest extends TestCase
 {
     private const DDL = __DIR__ . '/../../resources/sql/state_machine.ansi.sql';
 
-    private const FIXTURE = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v1.json';
+    private const FIXTURE = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v1.json';
 
-    /** The Virttus spine with a pending item registered and resolved at proposal_sent. */
-    private const VIRTTUS_STEPS = [
+    /** The spine of the real consumer with a pending item registered and resolved at proposal_sent. */
+    private const REAL_CONSUMER_STEPS = [
         ['COMPLETE_CALCULATION', 'progress', 'registering', 'calculation_done', 'complete_calculation'],
         ['REQUEST_CLIENT_DOCUMENTS', 'progress', 'calculation_done', 'awaiting_client_documents', 'request_client_documents'],
         ['CLIENT_DOCUMENTS_RECEIVED', 'progress', 'awaiting_client_documents', 'awaiting_hiring_proposal', 'client_documents_received'],
@@ -100,7 +100,7 @@ class Module18_StateMachineRunnerTest extends TestCase
         $this->testSchemaIdentifiersAndColumnMap();
 
         foreach ($this->backends() as $label => $factory) {
-            $this->testVirttusSpineHistory($label, $factory);
+            $this->testRealConsumerSpineHistory($label, $factory);
             $this->testStartAndSendErrors($label, $factory);
             $this->testConcurrencyTwoRunners($label, $factory);
             $this->testConcurrencyInsideTheTransaction($label, $factory);
@@ -179,12 +179,12 @@ class Module18_StateMachineRunnerTest extends TestCase
         return new DateTimeImmutable($time);
     }
 
-    private function virttus(): MachineDefinition
+    private function realConsumer(): MachineDefinition
     {
         return MachineDefinition::fromJson((string) file_get_contents(self::FIXTURE));
     }
 
-    private function virttusGuards(): GuardRegistry
+    private function realConsumerGuards(): GuardRegistry
     {
         return Spec::guardRegistry()->register('hasRole', static function (array $params): ISpecification {
             $roles = $params['roles'] ?? [];
@@ -359,24 +359,24 @@ class Module18_StateMachineRunnerTest extends TestCase
     // ==========================================
 
     /**
-     * Acceptance §4 item 1 through the runner: the Virttus spine with a pending item registered and
+     * Acceptance §4 item 1 through the runner: the spine of the real consumer with a pending item registered and
      * resolved at proposal_sent; one history row per step with the D15 fields; rejections write nothing.
      *
      * @param Closure(bool): MachinePersistence $factory
      */
-    private function testVirttusSpineHistory(string $label, Closure $factory): void
+    private function testRealConsumerSpineHistory(string $label, Closure $factory): void
     {
         $persistence = $factory(false);
-        $runner = $this->runner($persistence, [$this->virttus()], $this->virttusGuards());
+        $runner = $this->runner($persistence, [$this->realConsumer()], $this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T09:00:00-03:00');
         $context = ['role' => 'operator'];
 
-        $start = $runner->start('quote-1', 'virttus.rental_guarantee_quote', null, $context, $t0, 'ana');
+        $start = $runner->start('quote-1', 'real_consumer.rental_guarantee_quote', null, $context, $t0, 'ana');
         $this->assertTrue($start->isAccepted(), "{$label}: start accepted");
         $this->assertEquals(['progress' => 'registering', 'pending' => 'none'], $runner->load('quote-1')->snapshot->getStates());
         $this->assertEquals(1, $runner->load('quote-1')->version);
 
-        foreach (self::VIRTTUS_STEPS as $step => [$event, $region, $from, $to, $id]) {
+        foreach (self::REAL_CONSUMER_STEPS as $step => [$event, $region, $from, $to, $id]) {
             $at = $t0->modify('+' . ($step + 1) . ' hours');
             $payload = $event === 'REGISTER_PENDING' ? ['motive' => 'missing_document'] : [];
             $result = $runner->send('quote-1', Event::external($event, $at, $payload, "click-{$step}"), $context, 'ana');
@@ -396,12 +396,12 @@ class Module18_StateMachineRunnerTest extends TestCase
         $instance = $runner->load('quote-1');
         $this->assertEquals(['progress' => 'completed', 'pending' => 'none'], $instance->snapshot->getStates());
         $this->assertTrue($instance->snapshot->isDone(), "{$label}: completed is done");
-        $this->assertEquals(1 + count(self::VIRTTUS_STEPS), $instance->version);
+        $this->assertEquals(1 + count(self::REAL_CONSUMER_STEPS), $instance->version);
         $this->assertEquals('2026-10-10 20:00:00.000000', PersistenceSupport::toText($instance->updatedAt));
         $this->assertEquals('2026-10-10 12:00:00.000000', PersistenceSupport::toText($instance->createdAt));
 
         $history = $persistence->history->findByInstance('quote-1');
-        $this->assertCount(2 + count(self::VIRTTUS_STEPS), $history, "{$label}: two start rows + one row per step");
+        $this->assertCount(2 + count(self::REAL_CONSUMER_STEPS), $history, "{$label}: two start rows + one row per step");
         $this->assertEquals(
             [
                 '1.0 machine.start progress:->registering',
@@ -418,10 +418,10 @@ class Module18_StateMachineRunnerTest extends TestCase
             $this->historyLabels($history),
             "{$label}: the history tells the whole story"
         );
-        foreach (self::VIRTTUS_STEPS as $step => [$event, $region, $from, $to, $id]) {
+        foreach (self::REAL_CONSUMER_STEPS as $step => [$event, $region, $from, $to, $id]) {
             $row = $history[$step + 2];
             $this->assertEquals([$region, $from, $to, $id], [$row->region, $row->fromState, $row->toState, $row->transitionId]);
-            $this->assertEquals('virttus.rental_guarantee_quote', $row->machineKey);
+            $this->assertEquals('real_consumer.rental_guarantee_quote', $row->machineKey);
             $this->assertEquals(1, $row->machineVersion);
             $this->assertEquals('ana', $row->actor);
             $this->assertEquals("click-{$step}", $row->idempotencyKey);
@@ -436,7 +436,7 @@ class Module18_StateMachineRunnerTest extends TestCase
         $after = $runner->send('quote-1', Event::external('REGISTER_PENDING', $t0->modify('+1 day')));
         $this->assertTrue($after->isUnhandled());
         $this->assertEquals([TransitionResult::CODE_MACHINE_DONE], $after->getReason()->getCodes());
-        $this->assertCount(2 + count(self::VIRTTUS_STEPS), $persistence->history->findByInstance('quote-1'));
+        $this->assertCount(2 + count(self::REAL_CONSUMER_STEPS), $persistence->history->findByInstance('quote-1'));
     }
 
     /**
@@ -1016,9 +1016,9 @@ class Module18_StateMachineRunnerTest extends TestCase
         $this->assertEquals(null, $factory(false)->rejections, "{$label}: off by default");
 
         $persistence = $factory(true);
-        $runner = $this->runner($persistence, [$this->virttus()], $this->virttusGuards());
+        $runner = $this->runner($persistence, [$this->realConsumer()], $this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T10:00:00+00:00');
-        $runner->start('q-1', 'virttus.rental_guarantee_quote', 1, null, $t0);
+        $runner->start('q-1', 'real_consumer.rental_guarantee_quote', 1, null, $t0);
         $runner->send('q-1', Event::external('REGISTER_PENDING', $t0));
         $runner->send('q-1', Event::external('COMPLETE_CALCULATION', $t0->modify('+1 minute'), ['n' => 1], 'k-1'), null, 'ana');
         $runner->send('q-1', Event::external('COMPLETE_PROPOSAL', $t0->modify('+2 minutes')), null, 'bob');
@@ -1089,9 +1089,9 @@ class Module18_StateMachineRunnerTest extends TestCase
     private function testCanAndNextEventsThroughRunner(string $label, Closure $factory): void
     {
         $persistence = $factory(false);
-        $runner = $this->runner($persistence, [$this->virttus()], $this->virttusGuards());
+        $runner = $this->runner($persistence, [$this->realConsumer()], $this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T10:00:00+00:00');
-        $runner->start('q-1', 'virttus.rental_guarantee_quote', 1, null, $t0);
+        $runner->start('q-1', 'real_consumer.rental_guarantee_quote', 1, null, $t0);
         $runner->send('q-1', Event::external('REGISTER_PENDING', $t0));
 
         $can = $runner->can('q-1', Event::external('COMPLETE_CALCULATION', $t0));
@@ -1122,13 +1122,13 @@ class Module18_StateMachineRunnerTest extends TestCase
         foreach ($this->backends() as $label => $factory) {
             $persistence = $factory(true);
             $handlers = (new EffectHandlerRegistry())->register('notify_delivered', static fn() => null);
-            $runner = $this->runner($persistence, [$this->deadlineMachine(), $this->mailMachine(), $this->virttus()], $this->virttusGuards(), $handlers);
+            $runner = $this->runner($persistence, [$this->deadlineMachine(), $this->mailMachine(), $this->realConsumer()], $this->realConsumerGuards(), $handlers);
             $t0 = $this->at('2026-10-10T10:00:00-03:00');
 
             $runner->start('10', 'deadline', 1, null, $t0, 'ana');
             $runner->start('9', 'deadline', 1, null, $t0);
             $runner->start('m', 'mail', 1, null, $t0);
-            $runner->start('q', 'virttus.rental_guarantee_quote', 1, ['role' => 'operator'], $t0);
+            $runner->start('q', 'real_consumer.rental_guarantee_quote', 1, ['role' => 'operator'], $t0);
             $runner->send('10', Event::external('COMMENT', $t0->modify('+1 hour'), ['text' => 'olá / ünïcode', 'n' => 1.0], 'c-1'), null, 'ana');
             $runner->send('m', Event::external('GO', $t0->modify('+2 hours')));
             $runner->send('q', Event::external('REGISTER_PENDING', $t0->modify('+3 hours'), ['motive' => 'x']));

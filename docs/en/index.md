@@ -39,7 +39,7 @@ The official documentation of the library, one page per topic. The same pages ex
 ### Rule engine
 
 - [Dynamic rules](rule-engine/dynamic-rules.md) (example 7): Rules compiled at runtime from relational catalogs, severity triage and the document matrix.
-- [A real consumer](rule-engine/real-consumer.md) (example 22): Lookup-only rule types, the most specific rule of a type and target labels.
+- [A real consumer](rule-engine/real-consumer.md) (examples 22 and 22.4): Lookup-only rule types, the most specific rule of a type, target labels, the state of a rule (on, off or missing) and the label of a document group.
 
 ### SQL
 
@@ -84,7 +84,7 @@ The official documentation of the library, one page per topic. The same pages ex
 
 ### Caching
 
-- [Caching](caching/index.md) (examples 23 and 23.1): The rule catalog, the feature flags and the routing clusters of a partitioned repository read through a shared PSR-16 cache.
+- [Caching](caching/index.md) (examples 23 to 23.2): The rule catalog, the feature flags and the routing clusters of a partitioned repository read through a shared PSR-16 cache, and the version of the catalog read once per window.
 
 ### Benchmarking
 

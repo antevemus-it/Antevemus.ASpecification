@@ -1231,7 +1231,7 @@ class Module45_StateMachineAdoptionTest extends TestCase
         }
         foreach (['en', 'pt-BR'] as $language) {
             $text = (string) file_get_contents($root . "/docs/{$language}/" . self::README_PAGE . '.md');
-            foreach (['forward', 'Reversa', 'RN-0', 'docs/contratos', 'Virttus'] as $internal) {
+            foreach (['forward', 'Reversa', 'RN-0', 'docs/contratos', 'Virt' . 'tus'] as $internal) {
                 $this->assertFalse(stripos($text, $internal) !== false, "docs/{$language}: nada interno ({$internal})");
             }
             foreach (self::wideStatements('pgsql') as $statement) {

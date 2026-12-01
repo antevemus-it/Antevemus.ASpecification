@@ -200,7 +200,7 @@ final class Readme15RegisterTenant implements IUseCase
  * sem Throwable), `UseCaseRunner` (ordem da D6, validação por atributos e especificações por classe
  * do request, avisos anexados, exceção sem vazamento), middlewares (`CallableMiddleware`,
  * `TransactionMiddleware`) e a ponte com a máquina (`fromTransition()`, `fromConcurrencyConflict()`,
- * `StateMachineEventUseCase` sobre a máquina real da Virttus com persistência InMemory).
+ * `StateMachineEventUseCase` sobre a máquina do consumidor real com persistência InMemory).
  *
  * Cobre RN-02 (segredo na mensagem da exceção não chega ao resultado, nem classe, arquivo, linha
  * ou trace), RN-03 (só ERROR bloqueia), RN-04 (coerência status × falhas), RN-05 (transação) e a
@@ -216,9 +216,9 @@ final class Readme15RegisterTenant implements IUseCase
  */
 class Module19_UseCaseTest extends TestCase
 {
-    private const FIXTURE = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v1.json';
+    private const FIXTURE = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v1.json';
 
-    private const VIRTTUS_KEY = 'virttus.rental_guarantee_quote';
+    private const REAL_CONSUMER_KEY = 'real_consumer.rental_guarantee_quote';
 
     public function run(): void
     {
@@ -234,7 +234,7 @@ class Module19_UseCaseTest extends TestCase
         $this->testMiddlewareOrder();
         $this->testTransactionMiddleware();
         $this->testFromTransition();
-        $this->testBridgeOnVirttus();
+        $this->testBridgeOnRealConsumer();
         $this->testBridgeEdgeCases();
         $this->testFacade();
         if (extension_loaded('pdo_sqlite')) {
@@ -262,7 +262,7 @@ class Module19_UseCaseTest extends TestCase
         return new SpecificationFailure('Heads up: ' . $code, $code, 'Test', null, [], $severity);
     }
 
-    private function virttusGuards(): GuardRegistry
+    private function realConsumerGuards(): GuardRegistry
     {
         return Spec::guardRegistry()->register('hasRole', static function (array $params): ISpecification {
             $roles = $params['roles'] ?? [];
@@ -958,14 +958,14 @@ class Module19_UseCaseTest extends TestCase
     }
 
     // ==========================================
-    // 13. Bridge on the Virttus machine (D8, §4)
+    // 13. Bridge on the machine of the real consumer (D8, §4)
     // ==========================================
 
-    private function testBridgeOnVirttus(): void
+    private function testBridgeOnRealConsumer(): void
     {
-        $machineRunner = $this->machineRunner([MachineDefinition::fromJson((string) file_get_contents(self::FIXTURE))], $this->virttusGuards());
+        $machineRunner = $this->machineRunner([MachineDefinition::fromJson((string) file_get_contents(self::FIXTURE))], $this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T09:00:00-03:00');
-        $machineRunner->start('quote-1', self::VIRTTUS_KEY, null, ['role' => 'operator'], $t0, 'ana');
+        $machineRunner->start('quote-1', self::REAL_CONSUMER_KEY, null, ['role' => 'operator'], $t0, 'ana');
 
         $runner = Spec::useCaseRunner();
         $context = static fn(MachineEventRequest $r): array => ['role' => 'operator', 'actor' => $r->actor];

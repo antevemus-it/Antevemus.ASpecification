@@ -79,6 +79,8 @@ $suites = [
     'Módulo 48: Mensageria Entre Módulos (Message, outbox e inbox em memória e PDO, relay, consumidor idempotente, transporte e fonte em memória, pontes)' => new \Antevemus\ASpecification\Tests\Unit\Module48_MessagingTest(),
     'Módulo 49: Bateria de Contrato da Mensageria (MessagingContractTestCase contra a referência em memória e o satélite didático em SQLite, falhas plantadas, guarda de cobertura, exemplos 27 a 27.4)' => new \Antevemus\ASpecification\Tests\Unit\Module49_MessagingContractBatteryTest(),
     'Módulo 50: Despachantes das Três Outboxes em Produção (trava com prazo para o relay, os eventos de domínio e os efeitos, marca de falha que não reabre entrega, retenção, propriedades com despachantes intercalados, exemplos 26.4, 26.5, 18.2 e 14.8)' => new \Antevemus\ASpecification\Tests\Unit\Module50_OutboxLockAndRetentionTest(),
+    'Módulo 51: Estado da Regra, Rótulo do Grupo de Documentos e Versão do Catálogo Memorizada (ligada, desligada ou ausente contra um oráculo, memória = PDO = cache, guarda de cobertura, SQL de 2.16.0 preso, exemplos 22.4 e 23.2)' => new \Antevemus\ASpecification\Tests\Unit\Module51_RuleStateAndCatalogVersionTest(),
+    'Módulo 52: Edição Auditada e Versionada da Matriz de Documentos (DocumentRequirementEditor, chave natural, foto e hash do grupo e da exigência, linha de base, deriva, guarda, validação da condição pela gramática, propriedades com mudanças por fora, exemplos 25.4 e 25.5)' => new \Antevemus\ASpecification\Tests\Unit\Module52_AuditedDocumentMatrixTest(),
 ];
 
 $startTime = microtime(true);

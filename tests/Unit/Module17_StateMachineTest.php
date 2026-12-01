@@ -42,8 +42,8 @@ use RuntimeException;
  *
  * Forward 023, fases 2 a 4: modelo de definição (builder, ida e volta, fingerprint), núcleo puro
  * (transition, can, nextEvents, initialSnapshot), validador da definição (D17) e a aceitação com a
- * máquina real da cotação da Virttus (`tests/Fixtures/state_machine/virttus_quote.v1.json`, montada
- * só a partir do grafo de `docs/state-machine/MAQUINA-REAL-VIRTTUS-2026-10-10.md` §2).
+ * máquina real da cotação do consumidor real (`tests/Fixtures/state_machine/real_consumer_quote.v1.json`, montada
+ * só a partir do grafo da máquina real, levantado em 2026-10-10).
  *
  * Runner, persistência, outbox e DDL (D12-D16, fase 5) estão no Module18_StateMachineRunnerTest.
  *
@@ -60,7 +60,7 @@ use RuntimeException;
  */
 class Module17_StateMachineTest extends TestCase
 {
-    private const FIXTURE = __DIR__ . '/../Fixtures/state_machine/virttus_quote.v1.json';
+    private const FIXTURE = __DIR__ . '/../Fixtures/state_machine/real_consumer_quote.v1.json';
 
     /** The spine that actually runs in production (MAQUINA-REAL §2). */
     private const SPINE = [
@@ -79,10 +79,10 @@ class Module17_StateMachineTest extends TestCase
         $this->testRoundTripAndFingerprint();
         $this->testGuardRegistryAndBuiltIns();
         $this->testSnapshotImmutabilityAndSerialization();
-        $this->testVirttusFixtureShape();
-        $this->testVirttusValidation();
-        $this->testVirttusHappySpine();
-        $this->testVirttusPendingRegionKeepsProgress();
+        $this->testRealConsumerFixtureShape();
+        $this->testRealConsumerValidation();
+        $this->testRealConsumerHappySpine();
+        $this->testRealConsumerPendingRegionKeepsProgress();
         $this->testCanAndNextEventsReasons();
         $this->testAllOrNothingAcrossRegions();
         $this->testGuardsReadSnapshotBeforeEvent();
@@ -120,16 +120,16 @@ class Module17_StateMachineTest extends TestCase
     private function loadFixture(): MachineDefinition
     {
         $json = file_get_contents(self::FIXTURE);
-        $this->assertTrue(is_string($json), 'Fixture virttus_quote.v1.json must be readable');
+        $this->assertTrue(is_string($json), 'Fixture real_consumer_quote.v1.json must be readable');
 
         return MachineDefinition::fromJson((string) $json);
     }
 
     /**
-     * Guards of the Virttus fixture: built-ins plus `hasRole`. An empty role list means "anyone"
+     * Guards of the real-consumer fixture: built-ins plus `hasRole`. An empty role list means "anyone"
      * (the legacy `roles_allowed` semantics), which the algebra proves a tautology.
      */
-    private function virttusGuards(): GuardRegistry
+    private function realConsumerGuards(): GuardRegistry
     {
         return Spec::guardRegistry()->register('hasRole', static function (array $params): ISpecification {
             $roles = $params['roles'] ?? [];
@@ -337,7 +337,7 @@ class Module17_StateMachineTest extends TestCase
             MachineDefinition::fromArray($this->reverseKeys(json_decode((string) file_get_contents(self::FIXTURE), true)))->fingerprint(),
             'Fingerprint independent of key order of the source JSON'
         );
-        $this->assertEquals('425491b681f0218a79421efbd0f0ede72161a150776a632e29ba15aa944c262d', $fingerprint, 'Pinned fingerprint of the v1 fixture');
+        $this->assertEquals('682aa744348045549d76706220e3cc1aefb8db99f0fbf7ddf6ef9af6def8c9c5', $fingerprint, 'Pinned fingerprint of the v1 fixture');
 
         // Any semantic change changes the fingerprint.
         $changed = $definition->toArray();
@@ -465,10 +465,10 @@ class Module17_StateMachineTest extends TestCase
     }
 
     // ==========================================
-    // 2. Acceptance: the Virttus quote machine
+    // 2. Acceptance: the quote machine of the real consumer
     // ==========================================
 
-    private function testVirttusFixtureShape(): void
+    private function testRealConsumerFixtureShape(): void
     {
         $definition = $this->loadFixture();
         $this->assertEquals(['progress', 'pending'], $definition->regionNames());
@@ -510,10 +510,10 @@ class Module17_StateMachineTest extends TestCase
         return $values;
     }
 
-    private function testVirttusValidation(): void
+    private function testRealConsumerValidation(): void
     {
         $definition = $this->loadFixture();
-        $guards = $this->virttusGuards();
+        $guards = $this->realConsumerGuards();
 
         // v1 is accepted, with warnings only.
         $warnings = MachineDefinitionValidator::validate($definition, $guards);
@@ -559,10 +559,10 @@ class Module17_StateMachineTest extends TestCase
         $this->assertCount(2, $e->getWarnings(), 'The warnings travel with the refusal');
     }
 
-    private function testVirttusHappySpine(): void
+    private function testRealConsumerHappySpine(): void
     {
         $definition = $this->loadFixture();
-        $machine = new StateMachine($this->virttusGuards());
+        $machine = new StateMachine($this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T09:00:00-03:00');
 
         $start = $machine->initialSnapshot($definition, ['role' => 'operator'], $t0);
@@ -570,7 +570,7 @@ class Module17_StateMachineTest extends TestCase
         $this->assertEquals(null, $start->getEvent());
         $snapshot = $start->getSnapshot();
         $this->assertEquals(['progress' => 'registering', 'pending' => 'none'], $snapshot->getStates());
-        $this->assertEquals('virttus.rental_guarantee_quote', $snapshot->machineKey);
+        $this->assertEquals('real_consumer.rental_guarantee_quote', $snapshot->machineKey);
         $this->assertEquals(1, $snapshot->machineVersion);
         $this->assertCount(2, $start->getTransitions(), 'One creation line per region');
         $this->assertEquals(null, $start->getTransitions()[0]->from);
@@ -613,10 +613,10 @@ class Module17_StateMachineTest extends TestCase
         $this->assertTrue(StateMachine::isDone(Spec::machine('flags')->region('f', 'off')->state('off')->on('ON', 'on')->state('on')->on('OFF', 'off')->build(), MachineSnapshot::fromArray(['machine_key' => 'flags', 'machine_version' => 1, 'states' => ['f' => 'off']])) === false, 'a machine with no final state is never done');
     }
 
-    private function testVirttusPendingRegionKeepsProgress(): void
+    private function testRealConsumerPendingRegionKeepsProgress(): void
     {
         $definition = $this->loadFixture();
-        $machine = new StateMachine($this->virttusGuards());
+        $machine = new StateMachine($this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T09:00:00-03:00');
         $snapshot = $this->sendAll(
             $machine,
@@ -683,7 +683,7 @@ class Module17_StateMachineTest extends TestCase
     private function testCanAndNextEventsReasons(): void
     {
         $definition = $this->loadFixture();
-        $machine = new StateMachine($this->virttusGuards());
+        $machine = new StateMachine($this->realConsumerGuards());
         $t0 = $this->at('2026-10-10T09:00:00-03:00');
         $sent = $this->sendAll($machine, $definition, $machine->initialSnapshot($definition, null, $t0)->getSnapshot(), ['COMPLETE_CALCULATION', 'REQUEST_CLIENT_DOCUMENTS', 'CLIENT_DOCUMENTS_RECEIVED', 'SEND_PROPOSAL', 'REGISTER_PENDING'], $t0);
 
@@ -986,7 +986,7 @@ class Module17_StateMachineTest extends TestCase
     // ==========================================
 
     /**
-     * The claim machine of the Virttus modelling (§5 L1-L3): stage deadlines per client (read from
+     * The claim machine of the real consumer's modelling (§5 L1-L3): stage deadlines per client (read from
      * a context table), an absolute SLA read from the context in its own region, paused while a
      * pending item is open.
      */
@@ -1595,7 +1595,7 @@ class Module17_StateMachineTest extends TestCase
     private function testPurityAndDeterminism(): void
     {
         $definition = $this->loadFixture();
-        $guards = $this->virttusGuards();
+        $guards = $this->realConsumerGuards();
         $machine = new StateMachine($guards);
         $t0 = $this->at('2026-10-10T09:00:00-03:00');
         $snapshot = $this->sendAll($machine, $definition, $machine->initialSnapshot($definition, null, $t0)->getSnapshot(), ['COMPLETE_CALCULATION', 'REQUEST_CLIENT_DOCUMENTS', 'CLIENT_DOCUMENTS_RECEIVED', 'SEND_PROPOSAL', 'REGISTER_PENDING'], $t0);
@@ -1623,7 +1623,7 @@ class Module17_StateMachineTest extends TestCase
             $this->assertTrue($identical, "1000 runs of {$event->type} produce byte-identical results");
             $this->assertEquals($nextReference, json_encode(array_map(static fn(TransitionResult $r) => $r->toArray(), $machine->nextEvents($definition, $snapshot, $context, $t0))));
             // A fresh interpreter over a freshly loaded definition gives the same bytes.
-            $fresh = json_encode((new StateMachine($this->virttusGuards()))->transition($this->loadFixture(), MachineSnapshot::fromArray($snapshot->toArray()), $event, $context)->toArray());
+            $fresh = json_encode((new StateMachine($this->realConsumerGuards()))->transition($this->loadFixture(), MachineSnapshot::fromArray($snapshot->toArray()), $event, $context)->toArray());
             $this->assertEquals($reference, $fresh, 'Same input, fresh objects: same bytes');
         }
 
@@ -1761,7 +1761,7 @@ class Module17_StateMachineTest extends TestCase
         $this->assertTrue($machine->transition($order, $snapshot, Event::external('SUBMIT', $now))->isUnhandled());
     }
 
-    /** README 14.2: duas regiões, a pendência como região paralela (padrão da Virttus). */
+    /** README 14.2: duas regiões, a pendência como região paralela (padrão do consumidor real). */
     private function testReadme14_2ParallelRegionsPendingFlag(): void
     {
         $now = new DateTimeImmutable('2026-10-10 09:00');

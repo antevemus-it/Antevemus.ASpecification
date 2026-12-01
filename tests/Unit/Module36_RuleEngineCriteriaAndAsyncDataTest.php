@@ -233,16 +233,16 @@ final class Module36Row extends AbstractEntity
 
 /**
  * Module36_RuleEngineCriteriaAndAsyncDataTest - Forward 048 (2.5.0): the gaps of the rule engine, of the
- * TCriteria bridge and of the data resolution measured at the Virttus.
+ * TCriteria bridge and of the data resolution measured at the real consumer.
  *
  * - L1 (D1-D3): lookup-only rule types (registerLookupOnly(), getSkippedRules(), refusal of an ambiguous
  *   type, an undeclared type still MissingRuleHandlerException), and the property: compiling with the
- *   declaration = compiling the catalog filtered by the Evaluator of the Virttus (transcribed);
+ *   declaration = compiling the catalog filtered by the Evaluator of the real consumer (transcribed);
  * - L2 (D4-D6): findRulesByType() in memory and over PDO (one query), RulePrecedence, and the property:
  *   InMemory = PDO = brute force, whatever the order of insertion; byScenario() = findRule() per scenario;
- *   without product and plan, the first() of the Virttus (transcribed);
+ *   without product and plan, the first() of the real consumer (transcribed);
  * - L3 (D7-D12): labelled targets (innermost wins, annotations, errors kept, codec, simplify(), SQL, algebra,
- *   collapse() with labels) and RN-07 (a): the Evaluator of the Virttus rewritten with labels and lookup-only
+ *   collapse() with labels) and RN-07 (a): the Evaluator of the real consumer rewritten with labels and lookup-only
  *   types answers the violations of the current one over a generated table of facts;
  * - L4 (D13-D16): TAccentInsensitiveFilter and withAccentFolding(); with ext-intl and the databases, the
  *   battery of the 035 executed through the TCriteria of the REAL Adianti 8.1 and 8.7 (and the stub) =
@@ -280,14 +280,14 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         // L1
         $this->testLookupOnlyTypes();
         $this->testLookupOnlyRefusesAmbiguity();
-        $this->testLookupOnlyAgainstTheVirttusFilter();
+        $this->testLookupOnlyAgainstTheRealConsumerFilter();
         // L2
         $this->testPrecedenceOrder();
         $this->testRuleTypeCatalogInMemory();
         // L3
         $this->testLabelledTargets();
         $this->testLabelsThroughTheEngine();
-        $this->testVirttusEvaluatorAcceptance();
+        $this->testRealConsumerEvaluatorAcceptance();
         // L4
         $this->testAccentFilterRendering();
         $this->testAccentFoldingThroughTheVisitor();
@@ -317,7 +317,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         $this->testBrokenControls();
         $this->testRuleTypeCatalogOverPdo($this->sqliteCatalog(), 'sqlite', true);
         $this->testSubqueryBattery($this->sqliteEmpty(), 'sqlite');
-        $this->testVirttusSubqueriesAcceptance();
+        $this->testRealConsumerSubqueriesAcceptance();
         $this->testConstantConditionsOnSqlite();
 
         foreach (['pgsql' => 'PostgreSQL', 'mysql' => 'MySQL', 'mariadb' => 'MariaDB'] as $family => $label) {
@@ -426,17 +426,17 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
 
     /**
      * RN-02 (L1): over generated catalogs, compiling with registerLookupOnly() = compiling the catalog filtered
-     * by the algorithm of the Evaluator of the Virttus (RentalGuaranteeContractManagerBusinessRuleEvaluator,
+     * by the algorithm of the Evaluator of the real consumer (RentalGuaranteeContractManagerBusinessRuleEvaluator,
      * d4ef0f5, :81-96: keep the rules whose type has a handler, copy them into an InMemoryRuleCatalog, compile):
      * the same verdict, the same failures in the same order. An undeclared type always raises; a lookup-only
      * type with spec_json is compiled.
      */
-    private function testLookupOnlyAgainstTheVirttusFilter(): void
+    private function testLookupOnlyAgainstTheRealConsumerFilter(): void
     {
         mt_srand(20261019);
         $codec = new SpecificationCodec();
         $handlers = [
-            // coded failures (the path of the Virttus) and raw ones (collapsed by RuleBoundSpecification)
+            // coded failures (the path of the real consumer) and raw ones (collapsed by RuleBoundSpecification)
             'h_max' => static fn(IRuleDefinition $r): ISpecification => Spec::property('a', Spec::lessThanOrEqualTo((int) $r->getIntValue()))->withCode($r->getCode())->because('max ' . $r->getCode()),
             'h_min' => static fn(IRuleDefinition $r): ISpecification => Spec::property('b', Spec::greaterThanOrEqualTo((int) $r->getIntValue())),
         ];
@@ -471,7 +471,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
             $new = new DynamicSpecificationEngine(new InMemoryRuleCatalog($rules), $declared);
             $newResult = $new->compileSpecification('s')->evaluate($facts);
 
-            // --- Virttus Evaluator::evaluate(), :79-96 (transcribed) ---
+            // --- Real consumer: Evaluator::evaluate(), :79-96 (transcribed) ---
             $rows = [];
             foreach ((new InMemoryRuleCatalog($rules))->findRules('s', null, []) as $rule) {
                 if (isset($handlers[$rule->getRuleType()])) {   // tipo sem handler (só consulta): não avalia
@@ -485,7 +485,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
             $oldResult = $rows === []
                 ? SpecificationResult::satisfied()
                 : Spec::engine(new InMemoryRuleCatalog(array_values($rows)), $registry)->compileSpecification('s')->evaluate($facts);
-            // --- /Virttus ---
+            // --- /real consumer ---
 
             $this->assertEquals($oldResult->isSatisfied, $newResult->isSatisfied, "RN-02 L1 #{$n}: mesmo veredito");
             $this->assertEquals(self::failureShape($oldResult), self::failureShape($newResult), "RN-02 L1 #{$n}: mesmas falhas, mesma ordem");
@@ -608,7 +608,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
      * findRule() over InMemory = over PDO = over a catalog without IRuleTypeCatalog = brute force (below,
      * outside the library), whatever the order of insertion; findRulesByType() in one query and in the same
      * order in both; byScenario() = findRule() per scenario; without product and plan, the first() of the
-     * Virttus (transcribed) over the PDO catalog.
+     * real consumer (transcribed) over the PDO catalog.
      */
     private function testRuleTypeCatalogOverPdo(PDO $pdo, string $family, bool $recording): void
     {
@@ -679,7 +679,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
 
                     if ($filters === []) {
                         foreach ([null, 'occupied', 'vacant'] as $scenario) {
-                            // --- Virttus RuleCatalog::first(), :51-64 (transcribed; rules() = findRules() of the PDO catalog) ---
+                            // --- Real consumer: RuleCatalog::first(), :51-64 (transcribed; rules() = findRules() of the PDO catalog) ---
                             $generic = null;
                             $first = null;
                             foreach ($pdoCatalog->findRules($scope, $scenario, []) as $candidate) {
@@ -693,32 +693,32 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
                                 $generic = $generic ?? $candidate;
                             }
                             $first ??= $generic;
-                            // --- /Virttus ---
-                            $this->assertEquals($first?->getCode(), RulePrecedence::findRule($pdoCatalog, $scope, $type, $scenario)?->getCode(), "RN-02 L2 {$family}: sem produto e plano = first() da Virttus");
+                            // --- /real consumer ---
+                            $this->assertEquals($first?->getCode(), RulePrecedence::findRule($pdoCatalog, $scope, $type, $scenario)?->getCode(), "RN-02 L2 {$family}: sem produto e plano = first() do consumidor real");
                         }
-                        // --- Virttus RuleCatalog::byScenario(), :81-97 (transcribed): 1 + N reads ---
+                        // --- Real consumer: RuleCatalog::byScenario(), :81-97 (transcribed): 1 + N reads ---
                         $st = $pdo->prepare("SELECT DISTINCT scenario FROM business_rule WHERE scope = ? AND rule_type = ? AND active = 'Y' AND scenario IS NOT NULL");
                         $st->execute([$scope, $type]);
-                        $virttus = [];
+                        $realConsumer = [];
                         foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $scenario) {
                             $r = RulePrecedence::mostSpecific($pdoCatalog->findRules($scope, (string) $scenario, []), $type, (string) $scenario);
                             if ($r && $r->getScenario() === $scenario) {
-                                $virttus[(string) $scenario] = $r->getCode();
+                                $realConsumer[(string) $scenario] = $r->getCode();
                             }
                         }
-                        ksort($virttus);
-                        // --- /Virttus ---
+                        ksort($realConsumer);
+                        // --- /real consumer ---
                         $ours = array_map(static fn(IRuleDefinition $r): string => $r->getCode(), RulePrecedence::byScenario($pdoCatalog->findRulesByType($scope, $type), $type));
                         foreach ($ours as $scenario => $code) {
-                            if (!isset($virttus[$scenario])) {
+                            if (!isset($realConsumer[$scenario])) {
                                 // D5/interpretation: a scenario only global-scope rules have (scope NULL) is listed here; the
-                                // SQL of the Virttus filters `scope = ?` exactly
+                                // SQL of the real consumer filters `scope = ?` exactly
                                 $origin = array_filter($rules, static fn(array $r): bool => $r['scenario'] === $scenario && $r['rule_type'] === $type && $r['active'] === 'Y' && $r['scope'] === $scope);
                                 $this->assertEquals([], $origin, "RN-07 (b) {$family}: cenário {$scenario} só de regra global");
                                 unset($ours[$scenario]);
                             }
                         }
-                        $this->assertEquals($virttus, $ours, "RN-07 (b) {$family}: byScenario() = o da Virttus, com uma leitura");
+                        $this->assertEquals($realConsumer, $ours, "RN-07 (b) {$family}: byScenario() = o do consumidor real, com uma leitura");
                     }
                 }
             }
@@ -884,11 +884,11 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
     }
 
     /**
-     * RN-07 (d): five single-table subqueries of the Virttus, as written there (`NOESC:(SELECT ...)`) and as
+     * RN-07 (d): five single-table subqueries of the real consumer, as written there (`NOESC:(SELECT ...)`) and as
      * Spec::inSubquery(), dumped by the TCriteria of the REAL Adianti 8.1 (and 8.7, and the stub) and executed
      * on a SQLite fixture with the schemas attached: the same rows.
      */
-    private function testVirttusSubqueriesAcceptance(): void
+    private function testRealConsumerSubqueriesAcceptance(): void
     {
         $pdo = $this->sqliteEmpty();
         foreach (['aflow-engine', 'rental_guarantee_contract_manager', 'pessoa'] as $schema) {
@@ -918,7 +918,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         foreach (['module_states' => [1, 2, 3, 4], 'consultant_units' => [1, 2, 3], 'contract_parties' => [1, 3], 'pessoa_documento' => ['456', 'ab-7', 'xy9', '0042'], 'rental_units' => [0]] as $id => $values) {
             foreach ($values as $value) {
                 foreach (['raw', 'spec'] as $form) {
-                    $cases["{$id} {$value} {$form}"] = ['type' => 'virttus', 'id' => $id, 'value' => $value, 'form' => $form];
+                    $cases["{$id} {$value} {$form}"] = ['type' => 'real_consumer', 'id' => $id, 'value' => $value, 'form' => $form];
                 }
             }
         }
@@ -929,7 +929,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
                 continue;
             }
             $rawLabel = substr($label, 0, -4) . 'raw';
-            [$column, $raw, $spec] = Module36Cases::virttusSubquery($case);
+            [$column, $raw, $spec] = Module36Cases::realConsumerSubquery($case);
             $stubRaw = new TCriteria();
             $stubRaw->add(new TFilter($column, 'IN', $raw));
             $expected = $this->ids($pdo, 't_outer', (string) $stubRaw->dump(true), (array) $stubRaw->getPreparedVars());
@@ -1058,7 +1058,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
 
     /**
      * D12: a rule reported once (no failure with a code) keeps its labels when there are two or more; the
-     * coded path (the one of the Virttus) is untouched.
+     * coded path (the one of the real consumer) is untouched.
      */
     private function testLabelsThroughTheEngine(): void
     {
@@ -1087,14 +1087,14 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
     }
 
     /**
-     * RN-07 (a): the Evaluator of the Virttus (d4ef0f5) over the rules of its scripts 40, 50, 54 and 56
+     * RN-07 (a): the Evaluator of the real consumer (d4ef0f5) over the rules of its scripts 40, 50, 54 and 56
      * (transcribed, not read from its database) answers the same violations as the same handlers rewritten
      * with labelled() and registerLookupOnly() instead of the anonymous subclass and of the copy into an
      * InMemoryRuleCatalog, over a table of facts generated with a fixed seed (generation below).
      */
-    private function testVirttusEvaluatorAcceptance(): void
+    private function testRealConsumerEvaluatorAcceptance(): void
     {
-        $catalog = new InMemoryRuleCatalog(self::virttusRules());
+        $catalog = new InMemoryRuleCatalog(self::realConsumerRules());
         $lookupTypes = ['sinistro_janela_aviso', 'sinistro_pagamento_vencimentos', 'sinistro_pagamento_dias_tardio', 'sinistro_pagamento_dia', 'sinistro_op_agrupada', 'sinistro_visibilidade_motivo_op', 'sinistro_prazo_pendencia', 'sinistro_cobertura_debito', 'sinistro_prazo_etapa'];
 
         mt_srand(4807);
@@ -1125,8 +1125,8 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         $violationsSeen = 0;
         foreach (['sinistro', 'contrato_aprovacao', 'reajuste'] as $scope) {
             foreach ($facts as $n => $row) {
-                $old = self::virttusEvaluateOld($catalog, $scope, $row);
-                $new = self::virttusEvaluateNew($catalog, $scope, $row, $lookupTypes);
+                $old = self::realConsumerEvaluateOld($catalog, $scope, $row);
+                $new = self::realConsumerEvaluateNew($catalog, $scope, $row, $lookupTypes);
                 $this->assertEquals($old, $new, "RN-07 (a) {$scope} #{$n}: mesmas violações");
                 $violationsSeen += count($old);
             }
@@ -1134,10 +1134,10 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         $this->assertTrue($violationsSeen > 100, 'RN-07 (a): a tabela de fatos produz violações (' . $violationsSeen . ')');
     }
 
-    /** The current Evaluator::evaluate() of the Virttus (:79-121), transcribed. */
-    private static function virttusEvaluateOld(InMemoryRuleCatalog $catalog, string $escopo, array $facts): array
+    /** The current Evaluator::evaluate() of the real consumer (:79-121), transcribed. */
+    private static function realConsumerEvaluateOld(InMemoryRuleCatalog $catalog, string $escopo, array $facts): array
     {
-        $handlers = self::virttusHandlers($facts, static function (IRuleDefinition $rule, string $alvo, Closure $complies): ISpecification {
+        $handlers = self::realConsumerHandlers($facts, static function (IRuleDefinition $rule, string $alvo, Closure $complies): ISpecification {
             // Evaluator::target(), :278-301: an anonymous subclass of PredicateSpecification only to set the target
             $spec = new class ($complies, $alvo) extends PredicateSpecification {
                 public function __construct(Closure $predicate, private readonly string $alvo)
@@ -1178,13 +1178,13 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         }
         $result = Spec::engine(new InMemoryRuleCatalog(array_values($rows)), $registry)->compileSpecification($escopo)->evaluate($facts);
 
-        return self::virttusViolations($result, static fn(string $code): IRuleDefinition => $rows[$code]);
+        return self::realConsumerViolations($result, static fn(string $code): IRuleDefinition => $rows[$code]);
     }
 
     /** The same Evaluator with lookup-only types and labelled targets (2.5.0): no filter, no copy, no subclass. */
-    private static function virttusEvaluateNew(InMemoryRuleCatalog $catalog, string $escopo, array $facts, array $lookupTypes): array
+    private static function realConsumerEvaluateNew(InMemoryRuleCatalog $catalog, string $escopo, array $facts, array $lookupTypes): array
     {
-        $handlers = self::virttusHandlers($facts, static fn(IRuleDefinition $rule, string $alvo, Closure $complies): ISpecification => (new PredicateSpecification($complies))
+        $handlers = self::realConsumerHandlers($facts, static fn(IRuleDefinition $rule, string $alvo, Closure $complies): ISpecification => (new PredicateSpecification($complies))
             ->withCode($rule->getCode())
             ->because((string) $rule->getViolationMessage())
             ->labelled($alvo));
@@ -1195,14 +1195,14 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
         $registry->registerLookupOnly(...$lookupTypes);
         $result = Spec::engine($catalog, $registry)->compileSpecification($escopo)->evaluate($facts);
 
-        return self::virttusViolations($result, static fn(string $code): IRuleDefinition => $catalog->findRuleByCode($code));
+        return self::realConsumerViolations($result, static fn(string $code): IRuleDefinition => $catalog->findRuleByCode($code));
     }
 
     /**
      * @param Closure(string): IRuleDefinition $ruleOf
      * @return list<array<string, string>>
      */
-    private static function virttusViolations(SpecificationResult $result, Closure $ruleOf): array
+    private static function realConsumerViolations(SpecificationResult $result, Closure $ruleOf): array
     {
         if ($result->isError) {
             return [['erro' => (string) $result->exception?->getMessage()]];
@@ -1225,13 +1225,13 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
     }
 
     /**
-     * The 11 handlers of the Evaluator of the Virttus (:161-271, d4ef0f5), transcribed; `$target` is the
+     * The 11 handlers of the Evaluator of the real consumer (:161-271, d4ef0f5), transcribed; `$target` is the
      * target builder (Evaluator::target() or its labelled() rewrite).
      *
      * @param Closure(IRuleDefinition, string, Closure): ISpecification $target
      * @return array<string, Closure(IRuleDefinition): ISpecification>
      */
-    private static function virttusHandlers(array $facts, Closure $target): array
+    private static function realConsumerHandlers(array $facts, Closure $target): array
     {
         return [
             'indexador_vedado' => function (IRuleDefinition $rule) use ($facts, $target): ISpecification {
@@ -1299,7 +1299,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
                     return Spec::alwaysTrue();
                 }
                 $tol = max(0, (int) $rule->getIntValue());
-                $alvo = 'Fatura da Virttus vencida há ' . (int) $facts['fatura_vencida_dias'] . ' dia(s) (tolerância ' . $tol . ')';
+                $alvo = 'Fatura do consumidor real vencida há ' . (int) $facts['fatura_vencida_dias'] . ' dia(s) (tolerância ' . $tol . ')';
                 return $target($rule, $alvo, fn(array $f): bool => (int) $f['fatura_vencida_dias'] <= $tol);
             },
             'sinistro_competencias_por_ocorrencia' => function (IRuleDefinition $rule) use ($facts, $target): ISpecification {
@@ -1352,13 +1352,13 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
     }
 
     /**
-     * The rules of the Virttus: scripts 40 (reajuste, scope NULL in the script, read here under 'reajuste' by
+     * The rules of the real consumer: scripts 40 (reajuste, scope NULL in the script, read here under 'reajuste' by
      * the global scope), 50 (sinistro, with the parameter rows and the coverage per scenario), 54
      * (contrato_aprovacao) and 56 (pool zerado), transcribed from the SQL (active 'N' rows kept inactive).
      *
      * @return list<RuleDefinition>
      */
-    private static function virttusRules(): array
+    private static function realConsumerRules(): array
     {
         $rule = static fn(string $code, string $name, string $type, string $action, ?int $int, ?string $text, ?string $legal, ?string $message, ?string $scope, ?string $scenario = null, bool $active = true, int $priority = 0): RuleDefinition => new RuleDefinition(
             code: $code,
@@ -1392,20 +1392,20 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
             $rule('sinistro_prazo_contestacao', 'Prazo de contestação (dias da finalização)', 'sinistro_prazo_contestacao', 'block', 30, null, null, 'Prazo de contestação vencido.', 'sinistro', null, false),
             $rule('sinistro_orcamentos_danos', 'Orçamentos exigidos para danos ao imóvel', 'sinistro_orcamentos_minimos', 'block', 2, null, 'Artigo ao parceiro; Condições Gerais', 'Anexe os orçamentos de reparo exigidos para os danos ao imóvel.', 'sinistro'),
             $rule('sinistro_sub_rogacao', 'Instrumento de sub-rogação antes de pagar', 'sinistro_sub_rogacao', 'block', null, null, 'Condições Gerais (sub-rogação)', 'Anexe o instrumento de sub-rogação assinado pelo locador antes de pagar.', 'sinistro', null, false),
-            $rule('sinistro_fatura_vencida', 'Imobiliária com fatura da Virttus vencida', 'sinistro_fatura_vencida', 'block', 0, null, null, 'A imobiliária tem fatura da Virttus vencida: regularize para abrir ocorrência.', 'sinistro', null, false),
+            $rule('sinistro_fatura_vencida', 'Imobiliária com fatura do consumidor real vencida', 'sinistro_fatura_vencida', 'block', 0, null, null, 'A imobiliária tem fatura do consumidor real vencida: regularize para abrir ocorrência.', 'sinistro', null, false),
             $rule('sinistro_competencias', 'Competências por ocorrência', 'sinistro_competencias_por_ocorrencia', 'block', null, 'acumular', null, 'Esta ocorrência só aceita débitos de uma competência: abra outra ocorrência para o outro mês.', 'sinistro'),
             $rule('sinistro_op_agrupada', 'Uma OP para várias ocorrências', 'sinistro_op_agrupada', 'log', null, null, null, null, 'sinistro'),
             $rule('sinistro_motivo_op_visivel', 'Motivo da OP cancelada/rejeitada visível à imobiliária', 'sinistro_visibilidade_motivo_op', 'log', null, null, null, null, 'sinistro', null, false),
-            $rule('sinistro_prazo_pendencia', 'Prazo da imobiliária para responder a pendência', 'sinistro_prazo_pendencia', 'warn', null, null, 'Workflow de Regulação de Ocorrências (Virttus)', 'Pendência com o prazo vencido.', 'sinistro'),
+            $rule('sinistro_prazo_pendencia', 'Prazo da imobiliária para responder a pendência', 'sinistro_prazo_pendencia', 'warn', null, null, 'Workflow de Regulação de Ocorrências (consumidor real)', 'Pendência com o prazo vencido.', 'sinistro'),
         ];
         foreach (['aluguel' => 'aluguel_', 'iptu' => 'iptu_', 'condominio' => 'condominio_', 'multa_rescisoria' => 'multas_penalidades_contratuais', 'danos_imovel' => 'danos_danos_prediais', 'pintura' => 'danos_pintura,danos_danos_prediais'] as $scenario => $prefixes) {
             $rules[] = $rule('sinistro_cobertura_' . $scenario, 'Cobertura do débito: ' . $scenario, 'sinistro_cobertura_debito', 'block', null, $prefixes, 'Condições Gerais', 'O plano do contrato não cobre este débito.', 'sinistro', $scenario);
         }
         foreach (['recebimento' => [1, 6], 'analise_documental' => [3, 12], 'resolvendo_pendencia' => [3, 12], 'analise_tecnica' => [5, 18], 'analise_vistorias' => [3, 12], 'agendamento_pagamento' => [5, 18], 'emissao_op' => [1, 6], 'aguardando_pagamento' => [3, 12], 'validando_pagamento' => [3, 12], 'em_contestacao' => [2, 2]] as $stage => [$inside, $outside]) {
-            $rules[] = new RuleDefinition(code: 'sinistro_prazo_' . $stage, name: 'Prazo da etapa: ' . $stage, ruleType: 'sinistro_prazo_etapa', violationAction: RuleAction::WARN, intValue: $inside, legalBasis: 'Workflow de Regulação de Ocorrências (Virttus)', scope: 'sinistro', scenario: 'clm_' . $stage, parameters: ['fora_janela' => $outside]);
+            $rules[] = new RuleDefinition(code: 'sinistro_prazo_' . $stage, name: 'Prazo da etapa: ' . $stage, ruleType: 'sinistro_prazo_etapa', violationAction: RuleAction::WARN, intValue: $inside, legalBasis: 'Workflow de Regulação de Ocorrências (consumidor real)', scope: 'sinistro', scenario: 'clm_' . $stage, parameters: ['fora_janela' => $outside]);
         }
         // script 54 (contrato_aprovacao) and 56 (pool zerado)
-        $rules[] = $rule('contrato_garantia_acionada', 'Contrato com garantia já acionada: recusa ou alçada própria', 'contrato_garantia_acionada', 'block', null, null, 'Política de subscrição da Virttus (Heliton, 2026-10-16)', 'Contrato com garantia já acionada: recusar, ou aprovação pela alçada própria (motivo obrigatório).', 'contrato_aprovacao');
+        $rules[] = $rule('contrato_garantia_acionada', 'Contrato com garantia já acionada: recusa ou alçada própria', 'contrato_garantia_acionada', 'block', null, null, 'Política de subscrição do consumidor real (Heliton, 2026-10-16)', 'Contrato com garantia já acionada: recusar, ou aprovação pela alçada própria (motivo obrigatório).', 'contrato_aprovacao');
         $rules[] = $rule('sinistro_bloqueio_pool_zerado', 'Pool de garantia zerado bloqueia a abertura', 'sinistro_bloqueio_pool_zerado', 'block', null, null, 'v2 18_regra_negocio (global_bloqueio_pool_zerado); Condições Gerais (LMI)', 'O pool de garantia do contrato está zerado: não há saldo para nova ocorrência.', 'sinistro');
 
         return $rules;
@@ -2126,7 +2126,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
     }
 
     /**
-     * RN-07 (e): the TShield of the Virttus (FetchCreditAnalysisAction, d4ef0f5, :107-139) simulated: create the
+     * RN-07 (e): the TShield of the real consumer (FetchCreditAnalysisAction, d4ef0f5, :107-139) simulated: create the
      * analysis, its query failing once (where the action returned ERROR without storing the query number and
      * POSTed again), pending, ready; and a crash between creating and storing: exactly one POST.
      */
@@ -2543,7 +2543,7 @@ class Module36_RuleEngineCriteriaAndAsyncDataTest extends TestCase
     /**
      * Dumps of the cases by the REAL Adianti TFilter/TCriteria, per version found next to the repository
      * (templates 8.1.0 and 8.7.0 of Antevemus.AdiantiTemplates: their TExpression, TFilter and TCriteria are
-     * byte-identical to the copies of the Virttus (8.1) and of the AflowEngineApp (8.7)).
+     * byte-identical to the copies of the real consumer (8.1) and of the AflowEngineApp (8.7)).
      *
      * @param array<string, array<string, mixed>> $cases
      * @return array<string, array<string, array<string, mixed>>>
