@@ -60,6 +60,9 @@
 #     connections racing for the first insertion of a counter, inside a transaction that goes on) and the concurrency proof:
 #     six PHP processes calling tryIncrement() on one counter never count more than the limit, and the read-then-write
 #     negative control fails the same proof;
+#   - Module55_AuditedEntityTest (2.20.0, forward 070): the change records of an #[Audited] entity over PDO (insert,
+#     update with the changed columns only, soft and hard removal, revival, updateWhere(), removeAll*() compiled and in
+#     memory, insertAll() and the cascade one record per row, PdoAuditTrail rolled back with the write);
 #   - DateSqlParityTest and the soundness bench (AlgebraSoundnessTest, AlgebraSoundnessCasesTest), forward
 #     037 D2/D5.
 #
@@ -107,7 +110,7 @@ cd "$ROOT"
 "${PHP[@]}" -r '
 require "tests/bootstrap.php";
 foreach (glob("tests/Unit/*.php") as $f) { require_once $f; }
-foreach (["Module22_PdoRepositoryTest", "Module25_PdoRepositoryComplementsTest", "Module26_PdoRelationshipsTest", "Module27_FeatureFlagsTest", "Module28_AccentInsensitiveTextTest", "Module29_WildcardRegexAccentInsensitiveTest", "Module30_FeatureFlagsIITest", "Module31_SpecificationSerializationTest", "Module36_RuleEngineCriteriaAndAsyncDataTest", "Module40_StateMachineRealConsumerTest", "Module45_StateMachineAdoptionTest", "Module47_AuditedRuleCatalogTest", "Module48_MessagingTest", "Module50_OutboxLockAndRetentionTest", "Module51_RuleStateAndCatalogVersionTest", "Module52_AuditedDocumentMatrixTest", "Module53_DocumentMatrixStateTest", "Module54_RateLimitingTest"] as $suite) {
+foreach (["Module22_PdoRepositoryTest", "Module25_PdoRepositoryComplementsTest", "Module26_PdoRelationshipsTest", "Module27_FeatureFlagsTest", "Module28_AccentInsensitiveTextTest", "Module29_WildcardRegexAccentInsensitiveTest", "Module30_FeatureFlagsIITest", "Module31_SpecificationSerializationTest", "Module36_RuleEngineCriteriaAndAsyncDataTest", "Module40_StateMachineRealConsumerTest", "Module45_StateMachineAdoptionTest", "Module47_AuditedRuleCatalogTest", "Module48_MessagingTest", "Module50_OutboxLockAndRetentionTest", "Module51_RuleStateAndCatalogVersionTest", "Module52_AuditedDocumentMatrixTest", "Module53_DocumentMatrixStateTest", "Module54_RateLimitingTest", "Module55_AuditedEntityTest"] as $suite) {
     $class = "Antevemus\\ASpecification\\Tests\\Unit\\" . $suite;
     $t = new $class();
     $t->run();

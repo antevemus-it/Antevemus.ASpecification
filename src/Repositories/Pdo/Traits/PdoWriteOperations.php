@@ -62,7 +62,7 @@ use PDOStatement;
  * Like every trait of this folder it holds no state and is used only by PdoRepository, whose private
  * properties it reads.
  *
- * @version    2.11.0
+ * @version    2.20.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories\Pdo\Traits
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -157,6 +157,7 @@ trait PdoWriteOperations
      */
     private function saveBatch(array $batch, DateTimeImmutable $now): void
     {
+        $this->assertAuditable();
         foreach ($batch as $entity) {
             $this->runHooks('beforePut', $entity);
         }
@@ -175,7 +176,15 @@ trait PdoWriteOperations
                 $ids[(string) $id] = $id;
             }
         }
-        $rows = $ids === [] ? [] : $this->rowStates(array_values($ids));
+        $tracking = $this->tracksChanges();
+        $before = [];
+        if ($tracking) {
+            // The rows before the writes, columns included: the existence read of rowStates(), widened (D4)
+            $before = $ids === [] ? [] : $this->snapshotByIds(array_values($ids));
+            $rows = array_map(fn(array $entry): array => ['trashed' => $this->isTrashedRow($entry['row'])], $before);
+        } else {
+            $rows = $ids === [] ? [] : $this->rowStates(array_values($ids));
+        }
 
         $version = $this->mapping->getVersion();
         foreach ($batch as $entity) {
@@ -213,6 +222,10 @@ trait PdoWriteOperations
             }
         }
 
+        if ($tracking) {
+            $this->recordChanges($before, $this->snapshotByIds($this->batchIdentifiers($batch)));
+        }
+
         if ($cascade) {
             if ($this->compositions !== []) {
                 $this->cascadeSave($batch, $inserted, false);
@@ -225,6 +238,25 @@ trait PdoWriteOperations
         foreach ($this->references !== [] ? $batch : [] as $entity) {
             $this->markReferences($entity);
         }
+    }
+
+    /**
+     * Distinct bindable identifiers of the entities of a batch (after their writes), in batch order.
+     *
+     * @param list<IEntity> $batch
+     * @return list<mixed>
+     */
+    private function batchIdentifiers(array $batch): array
+    {
+        $ids = [];
+        foreach ($batch as $entity) {
+            $id = $this->identifierOf($entity);
+            if ($id !== null) {
+                $ids[(string) $id] = $id;
+            }
+        }
+
+        return array_values($ids);
     }
 
     /**
@@ -319,6 +351,7 @@ trait PdoWriteOperations
      */
     private function insertBatch(array $batch, DateTimeImmutable $now): int
     {
+        $this->assertAuditable();
         foreach ($batch as $entity) {
             $this->runHooks('beforePut', $entity);
         }
@@ -363,6 +396,10 @@ trait PdoWriteOperations
                     $inserted++;
                 }
             }
+        }
+
+        if ($this->tracksChanges()) {
+            $this->recordChanges([], $this->snapshotByIds($this->batchIdentifiers($batch)));
         }
 
         if ($this->compositions !== [] || $this->associations !== []) {
@@ -731,6 +768,16 @@ trait PdoWriteOperations
     abstract private function stamp(ColumnMapping $column, DateTimeImmutable $now): DateTimeInterface;
 
     abstract private function runHooks(string $event, IEntity $entity): void;
+
+    abstract private function assertAuditable(): void;
+
+    abstract private function tracksChanges(): bool;
+
+    abstract private function snapshotByIds(array $ids): array;
+
+    abstract private function isTrashedRow(array $row): bool;
+
+    abstract private function recordChanges(array $before, array $after): void;
 
     abstract private function identifierOf(IEntity $entity): mixed;
 

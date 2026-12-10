@@ -36,7 +36,7 @@ use PDOStatement;
  * Like every trait of this folder it holds no state and is used only by PdoRepository, whose private
  * properties it reads.
  *
- * @version    2.11.0
+ * @version    2.20.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories\Pdo\Traits
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -96,6 +96,8 @@ trait PdoRemoveOperations
      */
     private function removeMatching(?SqlWhereClause $where, ?ISpecification $memoryFilter, bool $hard, DateTimeImmutable $now): int
     {
+        $this->assertAuditable();
+        $tracking = $this->tracksChanges();
         $soft = $this->softDelete !== null && !$hard;
         if ($soft && $this->scope === self::SCOPE_ONLY_TRASHED) {
             return 0;   // removals only mark live rows: none is visible here
@@ -115,16 +117,22 @@ trait PdoRemoveOperations
                     );
                 }
             }
+            // The rows the statement reaches, by the same filter, when the changes are tracked (D5)
+            $before = $tracking ? $this->snapshotWhere($where) : [];
             if ($soft) {
                 [$sets, $params] = $this->softRemovalSets($now);
-
-                return $this->run(
+                $count = $this->run(
                     'UPDATE ' . $this->tableSql . ' SET ' . implode(', ', $sets) . $this->whereSql($where),
                     $params + $where->getParameters()
                 )->rowCount();
+            } else {
+                $count = $this->run('DELETE FROM ' . $this->tableSql . $this->whereSql($where), $where->getParameters())->rowCount();
+            }
+            if ($tracking && $before !== []) {
+                $this->recordChanges($before, $this->snapshotByIds($this->snapshotIds($before)));
             }
 
-            return $this->run('DELETE FROM ' . $this->tableSql . $this->whereSql($where), $where->getParameters())->rowCount();
+            return $count;
         }
 
         // Entities first (hooks, children, or a specification evaluated in PHP), then removal by identifier
@@ -137,6 +145,7 @@ trait PdoRemoveOperations
         }
         $ids = array_map(fn(IEntity $victim): mixed => $this->identifierOf($victim), $victims);
         $this->cascadeRemove($ids, !$soft);
+        $before = $tracking && $ids !== [] ? $this->snapshotByIds($ids) : [];
         $removed = 0;
         foreach (array_chunk($ids, self::DELETE_CHUNK) as $chunk) {
             $in = $this->inList($chunk, 'd');
@@ -151,6 +160,9 @@ trait PdoRemoveOperations
             } else {
                 $removed += $this->run('DELETE FROM ' . $this->tableSql . ' WHERE ' . $condition, $in['params'])->rowCount();
             }
+        }
+        if ($before !== []) {
+            $this->recordChanges($before, $this->snapshotByIds($this->snapshotIds($before)));
         }
         foreach ($victims as $victim) {
             if ($soft) {
@@ -167,6 +179,8 @@ trait PdoRemoveOperations
      */
     private function removeEntity(IEntity $entity, bool $hard): bool
     {
+        $this->assertAuditable();
+
         return $this->writeExclusively(function () use ($entity, $hard): bool {
             $id = $this->identifierOf($entity);
             if ($id === null) {
@@ -184,7 +198,11 @@ trait PdoRemoveOperations
                     }
                     $this->cascadeRemove([$id], $hard);
                 }
+                $before = $this->tracksChanges() ? $this->snapshotByIds([$id]) : [];
                 $removed = $hard ? $this->deleteRow($entity, $id) : $this->markRow($entity, $id, $this->now());
+                if ($removed && $before !== []) {
+                    $this->recordChanges($before, $this->snapshotByIds([$id]));
+                }
                 if ($removed) {
                     $this->runHooks('afterRemove', $entity);
                 }
@@ -328,6 +346,18 @@ trait PdoRemoveOperations
     abstract private function inList(array $values, string $prefix): array;
 
     abstract private function runHooks(string $event, IEntity $entity): void;
+
+    abstract private function assertAuditable(): void;
+
+    abstract private function tracksChanges(): bool;
+
+    abstract private function snapshotByIds(array $ids): array;
+
+    abstract private function snapshotWhere(SqlWhereClause $where): array;
+
+    abstract private function snapshotIds(array $snapshot): array;
+
+    abstract private function recordChanges(array $before, array $after): void;
 
     abstract private function identifierOf(IEntity $entity): mixed;
 

@@ -1809,7 +1809,7 @@ final class Module50_OutboxLockAndRetentionTest extends TestCase
         $this->assertEquals($declared, $touched, 'every file of src/ at @version 2.16.0 is declared here, new or changed');
         $infection = (string) file_get_contents($root . '/infection.json5');
         preg_match_all('/^\s*"(~[^\n]*~)",?$/m', $infection, $excludes);
-        $this->assertCount(2, $excludes[1], 'the two excludes of infection.json5');
+        $this->assertCount(3, $excludes[1], 'the three excludes of infection.json5 (the scope, the messaging battery and, since 2.20.0, the audit trail battery)');
         $patterns = array_map(static fn(string $quoted): string => (string) json_decode('"' . $quoted . '"'), $excludes[1]);
         foreach ($declared as $file) {
             $class = 'Antevemus\\ASpecification\\' . str_replace('/', '\\', $file);

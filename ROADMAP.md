@@ -387,9 +387,20 @@ Forward 069 (2026-12-01): the common base of the limits a real consumer wrote by
 
 ---
 
+## ✅ v2.20.0 — Audited Entities (Shipped in v2.20.0)
+
+Forward 070 (2026-12-08 to 2026-12-10): asked by a real consumer, a module engine that read the previous row by hand before each write of the tables it keeps a history of.
+
+### 35. Audited Entities in PdoRepository 🧾 (Shipped in v2.20.0)
+- **Description:** `#[Audited]` on an entity makes every write through `PdoRepository` (`put()`, the batches, the set operations, the cascades) record, inside the transaction of the write, the operation and each column before and after, to a trail the application gives (`PdoAuditTrail`, `InMemoryAuditTrail`, or its own through the public battery), with the actor and the context from a port. Sensitive data never reaches the trail: a column recognized by name (on by default: password, senha, secret, token...), declared sensitive, or holding a value a policy recognizes (a satellite adds the documents of its country) is recorded as changed without its values. The links of a `ManyToMany` are audited through an association entity (example 17.5).
+- **Proof:** Module 55 (every write path one record per row, the trail rolled back with the write, refused without a trail, no extra statement for an entity that is not audited, the sensitive columns by name, by mapping and by value with the table never holding a sensitive value; SQLite, PostgreSQL 17, MySQL 8.4 and MariaDB 11.4), the contract battery against both trails, examples 17.4 and 17.5 run as written, mutation 94 % on the new files.
+- **Goal:** The history of a table written once, in the library, instead of by hand before each write of each consumer.
+
+---
+
 ## 🗓️ Scheduled
 
-Nothing is scheduled: milestone 34 shipped in v2.19.0 (above); milestone 33d waits for its consumer (below).
+Nothing is scheduled: milestone 35 shipped in v2.20.0 (above); milestone 33d waits for its consumer (below).
 
 ### Previously scheduled (every one shipped on 2026-10-21)
 

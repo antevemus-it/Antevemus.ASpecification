@@ -77,7 +77,7 @@ use UnitEnum;
  *   (column(..., trueValue:, falseValue:), #[Column]) or as defaults (booleanAs(Char, 'S', 'N'),
  *   #[Table]); 'Y'/'N' unless given
  *
- * @version    2.0.0
+ * @version    2.20.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories\Pdo\Mapping
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -129,6 +129,12 @@ final class EntityMapping
 
     /** @var array<string, RelationMapping> Property => relationship, in mapping order (since 1.13.0) */
     private array $relations = [];
+
+    /** @var list<string>|null Excluded properties or columns when the entity is audited, null when it is not (since 2.20.0) */
+    private ?array $auditExclusions = null;
+
+    /** @var list<string> Properties or columns of #[Audited(sensitive:)] (since 2.20.0) */
+    private array $auditSensitive = [];
 
     /** @var array<string, ReflectionProperty> Property => reflection (accessible) */
     private array $reflection = [];
@@ -202,9 +208,13 @@ final class EntityMapping
         }
 
         $table = null;
+        $audited = null;
         foreach ($chain as $class) {
             foreach ($class->getAttributes(Table::class) as $attribute) {
                 $table = $attribute->newInstance();
+            }
+            foreach ($class->getAttributes(Audited::class) as $attribute) {
+                $audited = $attribute->newInstance();
             }
         }
         if ($table === null) {
@@ -333,6 +343,10 @@ final class EntityMapping
                     $mapping = $mapping->manyToMany($property->getName(), $association->target, $association->joinTable, $association->joinColumn, $association->inverseJoinColumn);
                 }
             }
+        }
+
+        if ($audited !== null) {
+            $mapping = $mapping->audited($audited->exclude, $audited->sensitive);
         }
 
         $mapping->assertComplete();
@@ -929,6 +943,8 @@ final class EntityMapping
                 $this->getJoinColumn($relation->property);
             }
         }
+        $this->getAuditExcludedColumns();
+        $this->getAuditSensitiveColumns();
         foreach ($this->columns as $property => $column) {
             if ($column->booleanValuesDeclared && !$column->isCharBoolean()) {
                 throw new EntityMappingException(sprintf(
@@ -963,7 +979,110 @@ final class EntityMapping
             'booleanValues' => $this->getBooleanValues(),
             'softDelete' => $this->getSoftDelete()?->describe(),
             'relations' => $relations,
-        ];
+        ] + ($this->auditExclusions !== null ? ['audited' => $this->auditExclusions] : [])
+          + ($this->auditSensitive !== [] ? ['auditSensitive' => $this->auditSensitive] : []);
+    }
+
+    /**
+     * Marks the entity as audited (#[Audited], since 2.20.0, forward 070): every write through
+     * PdoRepository records an Auditing\ChangeRecord to the repository's trail.
+     *
+     * @param list<string> $exclude Properties or columns left out of the change records (never the identifier)
+     * @param list<string> $sensitive Properties or columns recorded as changed without their values (never the identifier)
+     * @throws EntityMappingException When a name is not a non-empty string, or is both excluded and sensitive
+     */
+    public function audited(array $exclude = [], array $sensitive = []): self
+    {
+        $excluded = $this->auditNames($exclude, 'exclusions');
+        $hidden = $this->auditNames($sensitive, 'sensitive names');
+        $both = array_intersect($excluded, $hidden);
+        if ($both !== []) {
+            throw new EntityMappingException(sprintf('"%s" of %s is both excluded from the audit and sensitive: choose one.', reset($both), $this->entityClass));
+        }
+        $copy = clone $this;
+        $copy->auditExclusions = $excluded;
+        $copy->auditSensitive = $hidden;
+
+        return $copy;
+    }
+
+    /**
+     * @param array<mixed> $names
+     * @return list<string>
+     */
+    private function auditNames(array $names, string $role): array
+    {
+        $valid = [];
+        foreach ($names as $name) {
+            if (!is_string($name) || $name === '') {
+                throw new EntityMappingException(sprintf('The audit %s of %s must be property or column names; got %s.', $role, $this->entityClass, get_debug_type($name)));
+            }
+            $valid[$name] = $name;
+        }
+
+        return array_values($valid);
+    }
+
+    /** True when the entity is audited (since 2.20.0). */
+    public function isAudited(): bool
+    {
+        return $this->auditExclusions !== null;
+    }
+
+    /**
+     * The column names left out of the change records (since 2.20.0): each exclusion resolved as a
+     * property, else as a column. Empty when the entity is not audited.
+     *
+     * @return list<string>
+     * @throws EntityMappingException When an exclusion is neither a mapped property nor a column, or names the identifier
+     */
+    public function getAuditExcludedColumns(): array
+    {
+        return $this->auditColumns($this->auditExclusions ?? [], 'exclusion', 'excluded from');
+    }
+
+    /**
+     * The column names recorded as changed without their values (since 2.20.0): #[Audited(sensitive:)]
+     * resolved like the exclusions. A sensitive data policy may add others at the repository.
+     *
+     * @return list<string>
+     * @throws EntityMappingException When a name is neither a mapped property nor a column, or names the identifier
+     */
+    public function getAuditSensitiveColumns(): array
+    {
+        return $this->auditColumns($this->auditSensitive, 'sensitive name', 'hidden in');
+    }
+
+    /**
+     * @param list<string> $names
+     * @return list<string>
+     */
+    private function auditColumns(array $names, string $role, string $verb): array
+    {
+        $columns = [];
+        foreach ($names as $name) {
+            $column = $this->columns[$name] ?? null;
+            if ($column === null) {
+                foreach ($this->columns as $candidate) {
+                    if ($candidate->column === $name) {
+                        $column = $candidate;
+                        break;
+                    }
+                }
+            }
+            if ($column === null && $this->softDelete !== null && $this->softDelete->column === $name) {
+                $column = $this->softDelete;
+            }
+            if ($column === null) {
+                throw new EntityMappingException(sprintf('The audit %s "%s" of %s is neither a mapped property nor a column.', $role, $name, $this->entityClass));
+            }
+            if ($column->isId) {
+                throw new EntityMappingException(sprintf('The identifier of %s cannot be %s the audit: it is the key of every change record.', $this->entityClass, $verb));
+            }
+            $columns[$column->column] = $column->column;
+        }
+
+        return array_values($columns);
     }
 
     /** True when both mappings describe the same class, table, columns, types and roles. */

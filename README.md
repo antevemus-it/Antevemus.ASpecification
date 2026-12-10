@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml/badge.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://php.net)
-[![Latest Version](https://img.shields.io/badge/Release-v2.19.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.19.0)
+[![Latest Version](https://img.shields.io/badge/Release-v2.20.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.20.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-45%2F45%20Suites%20Pass%20(373040%20Assertions)%20%2B%20Domian%20Parity%20230-success)](docs/en/quality/tests.md)
 [![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20Evans%20%26%20Fowler%20Specification-orange)](http://www.martinfowler.com/apsupp/spec.pdf)
@@ -108,6 +108,7 @@ One line per page, grouped as in the navigation; the number in parentheses is th
 - [Lifecycle](docs/en/repositories/pdo-lifecycle.md) (example 17.1) · [pt-BR](docs/pt-BR/repositories/pdo-lifecycle.md): Timestamps, soft delete, hooks and the SQL log.
 - [Batch writes](docs/en/repositories/pdo-batch.md) (example 17.2) · [pt-BR](docs/pt-BR/repositories/pdo-batch.md): Batch writes and set-based operations.
 - [Relationships](docs/en/repositories/pdo-relationships.md) (example 17.3) · [pt-BR](docs/pt-BR/repositories/pdo-relationships.md): References, compositions and eager loading in batch, never N+1.
+- [Audited entities](docs/en/repositories/pdo-audit.md) (examples 17.4 and 17.5) · [pt-BR](docs/pt-BR/repositories/pdo-audit.md): `#[Audited]`: every write records the operation and each column before and after, in the transaction of the write.
 
 **Rule engine**
 
@@ -185,8 +186,8 @@ One line per page, grouped as in the navigation; the number in parentheses is th
 
 ## 🧪 Quality
 
-- **Runner:** `php tests/run_all.php`, 47/47 suites, 419 541 assertions, zero regressions (the report: [Tests](docs/en/quality/tests.md)).
-- **PHPUnit:** `vendor/bin/phpunit`, 782 tests and 503 650 assertions, the Domian parity suite (230 tests) included.
+- **Runner:** `php tests/run_all.php`, 48/48 suites, 419 935 assertions, zero regressions (the report: [Tests](docs/en/quality/tests.md)).
+- **PHPUnit:** `vendor/bin/phpunit`, 791 tests and 504 131 assertions, the Domian parity suite (230 tests) included.
 - **Soundness bench:** every promise of the algebra checked against the evaluation over a pool of over 700 specifications, with a guard that fails when a specification class is missing from it.
 - **SQL parity:** the same answers in memory and in PostgreSQL 17, MySQL 8.4 and MariaDB 11.4, in CI.
 - **Mutation testing:** Infection with a floor that only rises, now 89 (90.54% MSI measured in 2.5.0).

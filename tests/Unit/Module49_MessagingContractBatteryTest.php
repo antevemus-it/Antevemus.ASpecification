@@ -306,7 +306,14 @@ final class Module49_MessagingContractBatteryTest extends TestCase
                 continue;
             }
             $code = self::code($file->getPathname());
-            $this->assertFalse(str_contains($code, 'Messaging\\Testing') || str_contains($code, 'PHPUnit'), "{$relative} references neither Messaging\\Testing nor PHPUnit (D1: only a test loads the battery)");
+            if (str_starts_with($relative, 'Auditing/Testing/')) {
+                // 2.20.0 (forward 070): the second public battery of the library, the one of an audit trail, is a PHPUnit
+                // test as well; it may name PHPUnit, never the messaging battery, and no other file of src/ may name it (below).
+                $this->assertFalse(str_contains($code, 'Messaging\\Testing'), "{$relative} does not reference Messaging\\Testing");
+                $checked++;
+                continue;
+            }
+            $this->assertFalse(str_contains($code, 'Messaging\\Testing') || str_contains($code, 'Auditing\\Testing') || str_contains($code, 'PHPUnit'), "{$relative} references neither Messaging\\Testing, Auditing\\Testing nor PHPUnit (D1: only a test loads a battery)");
             $checked++;
         }
         $this->assertTrue($checked > 400, "every other file of src/ was read ({$checked})");

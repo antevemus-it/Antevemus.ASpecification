@@ -19,6 +19,10 @@ use Antevemus\ASpecification\Repositories\Pdo\Exceptions\PartitioningNotSupporte
 use Antevemus\ASpecification\Repositories\Pdo\Mapping\ColumnMapping;
 use Antevemus\ASpecification\Repositories\Pdo\Mapping\EntityMapping;
 use Antevemus\ASpecification\Repositories\Pdo\Mapping\RelationMapping;
+use Antevemus\ASpecification\Auditing\IAuditActorProvider;
+use Antevemus\ASpecification\Auditing\IAuditTrail;
+use Antevemus\ASpecification\Auditing\ISensitiveDataPolicy;
+use Antevemus\ASpecification\Repositories\Pdo\Traits\PdoChangeTracking;
 use Antevemus\ASpecification\Repositories\Pdo\Traits\PdoConfiguration;
 use Antevemus\ASpecification\Repositories\Pdo\Traits\PdoLifecycleHooks;
 use Antevemus\ASpecification\Repositories\Pdo\Traits\PdoQueryKernel;
@@ -58,6 +62,7 @@ use PDO;
  * - PdoQueryKernel: specification compilation, soft delete read scope, the streamed SELECT
  * - PdoConfiguration: the with*() options, the accessors, the withTrashed()/onlyTrashed() views
  * - PdoLifecycleHooks: beforePut(), afterPut(), beforeRemove(), afterRemove()
+ * - PdoChangeTracking: withAuditTrail(), onChange() and the change records of #[Audited] entities (since 2.20.0)
  * - PdoReadOperations: the reads of the contract, findPage(), findById(), contains()
  * - PdoSetOperations: select(), aggregate(), toSubquery(), updateWhere()
  * - PdoRelationRegistry: withRelated(), with(), isLoaded(), markLoaded(), markUnloaded()
@@ -80,7 +85,7 @@ use PDO;
  *
  * @template T of IEntity
  * @extends AbstractRepository<T>
- * @version    2.11.0
+ * @version    2.20.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories\Pdo
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -100,6 +105,7 @@ class PdoRepository extends AbstractRepository
     use PdoRelationCascade;
     use PdoWriteOperations;
     use PdoRemoveOperations;
+    use PdoChangeTracking;
 
     private const DELETE_CHUNK = 500;
 
@@ -175,6 +181,28 @@ class PdoRepository extends AbstractRepository
     private array $associations = [];
 
     private bool $hasRelations = false;
+
+    /** @var array<string, true>|null Excluded columns of an #[Audited] entity (keys), null when it is not audited (since 2.20.0) */
+    private ?array $auditExcluded = null;
+
+    /** @var list<ColumnMapping> Columns read by the change tracking: the mapped ones and an unmapped soft delete mark (since 2.20.0) */
+    private array $trackedColumns = [];
+
+    private ?IAuditTrail $auditTrail = null;
+
+    private ?IAuditActorProvider $auditActors = null;
+
+    /** @var list<ISensitiveDataPolicy> Policies of withSensitiveData() (since 2.20.0, D11) */
+    private array $sensitivePolicies = [];
+
+    /** False after withSensitiveData(..., replaceDefault: true): SensitiveNamePolicy no longer applies */
+    private bool $defaultSensitiveNames = true;
+
+    /** @var array<string, true>|null Columns recorded without values (keys), computed on first use */
+    private ?array $redactedColumns = null;
+
+    /** @var list<Closure> Listeners of onChange() (since 2.20.0) */
+    private array $changeListeners = [];
 
     /**
      * @param PDO $pdo Connection to the database holding the table (its attributes are left untouched)
@@ -273,6 +301,12 @@ class PdoRepository extends AbstractRepository
         $this->columnList = array_values($mapping->getColumns());
         $this->idColumn = $mapping->getId();
         $this->softDelete = $mapping->getSoftDelete();
+        $this->auditExcluded = $mapping->isAudited() ? array_fill_keys($mapping->getAuditExcludedColumns(), true) : null;
+        $this->trackedColumns = $this->columnList;
+        $this->redactedColumns = null;
+        if ($this->softDelete !== null && $this->softDelete->property === '') {
+            $this->trackedColumns[] = $this->softDelete;
+        }
         $relations = $mapping->getRelations();
         $this->hasRelations = $relations !== [];
         $this->compositions = array_values(array_filter($relations, static fn(RelationMapping $r): bool => $r->isComposition()));

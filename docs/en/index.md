@@ -35,6 +35,7 @@ The official documentation of the library, one page per topic. The same pages ex
 - [Lifecycle](repositories/pdo-lifecycle.md) (example 17.1): Timestamps, soft delete, hooks and the SQL log.
 - [Batch writes](repositories/pdo-batch.md) (example 17.2): Batch writes and set-based operations.
 - [Relationships](repositories/pdo-relationships.md) (example 17.3): References, compositions and eager loading in batch, never N+1.
+- [Audited entities](repositories/pdo-audit.md) (examples 17.4 and 17.5): `#[Audited]`: every write records the operation and each column before and after, in the transaction of the write.
 
 ### Rule engine
 

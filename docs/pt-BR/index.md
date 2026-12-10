@@ -35,6 +35,7 @@ A documentação oficial da biblioteca, uma página por tema. As mesmas páginas
 - [Ciclo de vida](repositories/pdo-lifecycle.md) (exemplo 17.1): Carimbos de tempo, exclusão lógica, ganchos e o log de SQL.
 - [Escrita em lote](repositories/pdo-batch.md) (exemplo 17.2): Escrita em lote e operações sobre conjuntos.
 - [Relacionamentos](repositories/pdo-relationships.md) (exemplo 17.3): Referências, composições e carga ansiosa em lote, nunca N+1.
+- [Entidades auditadas](repositories/pdo-audit.md) (exemplos 17.4 e 17.5): `#[Audited]`: cada escrita registra a operação e cada coluna antes e depois, na transação da escrita.
 
 ### Motor de regras
 

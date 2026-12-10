@@ -89,6 +89,10 @@
         {
           "text": "Relationships",
           "path": "repositories/pdo-relationships"
+        },
+        {
+          "text": "Audited entities",
+          "path": "repositories/pdo-audit"
         }
       ]
     },

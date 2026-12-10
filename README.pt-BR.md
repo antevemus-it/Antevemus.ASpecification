@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml/badge.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://php.net)
-[![Latest Version](https://img.shields.io/badge/Release-v2.19.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.19.0)
+[![Latest Version](https://img.shields.io/badge/Release-v2.20.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.20.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-45%2F45%20Suites%20Pass%20(373040%20Assertions)%20%2B%20Domian%20Parity%20230-success)](docs/pt-BR/quality/tests.md)
 [![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20Evans%20%26%20Fowler%20Specification-orange)](http://www.martinfowler.com/apsupp/spec.pdf)
@@ -108,6 +108,7 @@ Uma linha por página, agrupadas como na navegação; o número entre parêntese
 - [Ciclo de vida](docs/pt-BR/repositories/pdo-lifecycle.md) (exemplo 17.1) · [EN](docs/en/repositories/pdo-lifecycle.md): Carimbos de tempo, exclusão lógica, ganchos e o log de SQL.
 - [Escrita em lote](docs/pt-BR/repositories/pdo-batch.md) (exemplo 17.2) · [EN](docs/en/repositories/pdo-batch.md): Escrita em lote e operações sobre conjuntos.
 - [Relacionamentos](docs/pt-BR/repositories/pdo-relationships.md) (exemplo 17.3) · [EN](docs/en/repositories/pdo-relationships.md): Referências, composições e carga ansiosa em lote, nunca N+1.
+- [Entidades auditadas](docs/pt-BR/repositories/pdo-audit.md) (exemplos 17.4 e 17.5) · [EN](docs/en/repositories/pdo-audit.md): `#[Audited]`: cada escrita registra a operação e cada coluna antes e depois, na transação da escrita.
 
 **Motor de regras**
 
@@ -185,8 +186,8 @@ Uma linha por página, agrupadas como na navegação; o número entre parêntese
 
 ## 🧪 Qualidade
 
-- **Runner:** `php tests/run_all.php`, 47/47 suítes, 419 541 asserções, zero regressões (o relatório: [Testes](docs/pt-BR/quality/tests.md)).
-- **PHPUnit:** `vendor/bin/phpunit`, 782 testes e 503.650 asserções, a suíte de paridade com o Domian (230 testes) inclusa.
+- **Runner:** `php tests/run_all.php`, 48/48 suítes, 419 935 asserções, zero regressões (o relatório: [Testes](docs/pt-BR/quality/tests.md)).
+- **PHPUnit:** `vendor/bin/phpunit`, 791 testes e 504.131 asserções, a suíte de paridade com o Domian (230 testes) inclusa.
 - **Bancada de solidez:** toda promessa da álgebra conferida contra a avaliação sobre um pool de mais de 700 especificações, com uma guarda que reprova quando falta uma classe de especificação nele.
 - **Paridade SQL:** as mesmas respostas em memória e no PostgreSQL 17, no MySQL 8.4 e no MariaDB 11.4, no CI.
 - **Teste de mutação:** Infection com um mínimo que só sobe, hoje 89 (90,54% de MSI medido na 2.5.0).
