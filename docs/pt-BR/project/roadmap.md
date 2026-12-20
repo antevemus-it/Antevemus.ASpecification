@@ -66,3 +66,5 @@ Principais destaques:
 33d. **Operações do gancho de mensageria que esperam o seu consumidor** (espera crescente entre tentativas, reenvio das mensagens mortas, métricas e trace, worker de longa duração, satélites SQS FIFO, Kafka e Azure Service Bus) (candidato)
 34. **Limite de Acessos por Operação** (`RateLimiter`, `RateLimitPolicy`, chaves em HMAC, armazenamentos em memória e PDO com incremento condicional atômico, a política lida do catálogo de regras) (Entregue na v2.19.0)
 35. **Entidades Auditadas** (`#[Audited]`, registro de alteração de cada escrita dentro da transação dela, `PdoAuditTrail` e `InMemoryAuditTrail`, dado sensível registrado sem os valores, a entidade de associação que audita um vínculo) (Entregue na v2.20.0)
+36. **Share Handle Persistente do cURL nas Fontes HTTP** (uma opção do `HttpDataSource`, desligada por padrão, PHP 8.5 em diante: DNS, sessão TLS e conexões reaproveitados entre requisições, nunca cookie) (Entregue na v2.21.0)
+37. **Erros de Stream como Exceção** (os repositórios e as travas de arquivo leem a causa da `StreamException`, PHP 8.6) (candidato, espera o piso do PHP)

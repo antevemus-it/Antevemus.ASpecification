@@ -66,3 +66,5 @@ Key highlights & upcoming roadmap:
 33d. **Operations of the Messaging Hook That Wait for Their Consumer** (a growing delay between attempts, sending dead letters back, metrics and trace, a long-running worker, SQS FIFO, Kafka and Azure Service Bus satellites) (candidate)
 34. **Rate Limiting of an Operation** (`RateLimiter`, `RateLimitPolicy`, HMAC keys, in-memory and PDO stores with an atomic conditional increment, the policy read from the rule catalog) (Shipped in v2.19.0)
 35. **Audited Entities** (`#[Audited]`, change records of every write inside its transaction, `PdoAuditTrail` and `InMemoryAuditTrail`, sensitive data recorded without its values, the association entity that audits a link) (Shipped in v2.20.0)
+36. **Persistent cURL Share Handles for HTTP Data Sources** (an option of `HttpDataSource`, off by default, PHP 8.5 and later: DNS, TLS sessions and connections reused across requests, never cookies) (Shipped in v2.21.0)
+37. **Stream Errors as Exceptions** (the file repositories and locks read the cause from `StreamException`, PHP 8.6) (candidate, waits for the minimum PHP version)

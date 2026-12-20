@@ -51,7 +51,7 @@ use SplObjectStorage;
  * - Full reentrancy per execution context, in all four mode combinations
  * - State introspection methods (getAvailablePermits, isExclusiveLocked, hasAcquiredPermit)
  *
- * @version    1.5.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Concurrent
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -191,7 +191,7 @@ class SemaphoreSynchronizer extends AbstractSynchronizer
         if ($fiber === null) {
             return $this->mainDepth;
         }
-        return $this->fiberDepths->contains($fiber) ? $this->fiberDepths[$fiber] : 0;
+        return $this->fiberDepths->offsetExists($fiber) ? $this->fiberDepths[$fiber] : 0;
     }
 
     private function enter(): void
@@ -213,7 +213,7 @@ class SemaphoreSynchronizer extends AbstractSynchronizer
         }
         $depth = $this->currentDepth() - 1;
         if ($depth <= 0) {
-            $this->fiberDepths->detach($fiber);
+            $this->fiberDepths->offsetUnset($fiber);
         } else {
             $this->fiberDepths[$fiber] = $depth;
         }

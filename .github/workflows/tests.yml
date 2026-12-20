@@ -19,7 +19,9 @@ env:
 
 jobs:
   # The whole suite, the soundness bench of the algebra included (tests/PhpUnit/AlgebraSoundnessTest.php,
-  # fixed part, forward 037 D8), with ext-intl: the accent-insensitive leaves join the bench's pool.
+  # fixed part, forward 037 D8), with ext-intl: the accent-insensitive leaves join the bench's pool. 8.5 and 8.6 since
+  # 2.21.0 (forward 071): the persistent connections of HttpDataSource exist only from PHP 8.5 on, and Module 56
+  # proves the reuse there (below 8.5 it proves that the option changes nothing).
   core:
     name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
@@ -27,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@v7
 

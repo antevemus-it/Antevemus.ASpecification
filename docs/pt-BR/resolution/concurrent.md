@@ -136,3 +136,35 @@ try {
 ```
 
 Só valores validados chegam à exceção e à mensagem dela: o código e o número. Sem motivo e sem espera a mensagem é a da 2.11. Um classificador que lança ou responde outra coisa não muda a falha: ela continua o status HTTP, sem motivo, e a causa vai como exceção anterior (o valor respondido nunca é repetido). O núcleo continua sem nova tentativa: o que fazer com a espera (esperar, tentar de novo com recuo, ir para um provedor de reserva) é decisão de quem chama. Uma fonte própria (`IHttpDataSource`) reaproveita as peças: `RetryAfter::fromHeaders($headers)` e `DataFetchException::httpStatus($source, $status, $reason, $retryAfter)`.
+
+### 16.3. Conexões persistentes entre requisições (Módulo 56)
+
+Desde a v2.21.0 uma fonte HTTP pode manter a conexão de uma requisição para a seguinte. Sem isso, cada lote de uma resolução (e cada `fetch()`) paga de novo a consulta de DNS, a conexão TCP e o aperto de mão TLS, porque o PHP fecha todo handle do curl no fim da requisição. Com `persistentConnectionLifetime`, do PHP 8.5 em diante, as chamadas da fonte passam pelo único share handle persistente do processo (`curl_share_init_persistent()`), e as chamadas seguintes do mesmo worker, nesta requisição ou numa próxima, reaproveitam a resposta do DNS, a sessão TLS e a conexão aberta. Vem desligada e se liga por fonte.
+
+```php
+use Antevemus\ASpecification\Resolution\DataRequest;
+use Antevemus\ASpecification\Resolution\HttpDataSource;
+
+$ratesUrl = 'https://rates.example.com';           // da fonte, nunca do candidato
+
+$rates = new HttpDataSource(
+    baseUrl: $ratesUrl,
+    path: '/v1/rates/{currency}',
+    timeout: 2.0,
+    // Do PHP 8.5 em diante: DNS, sessão TLS e conexão guardados pelo worker, reaproveitados por até 60 s
+    persistentConnectionLifetime: HttpDataSource::DEFAULT_CONNECTION_LIFETIME,
+);
+
+HttpDataSource::supportsPersistentConnections();   // false abaixo do PHP 8.5: a fonte funciona igual, sem reaproveitar
+
+$rates->fetch(new DataRequest('rates', ['currency' => 'EUR']));   // primeira chamada do worker: DNS, TCP e TLS
+$rates->fetch(new DataRequest('rates', ['currency' => 'USD']));   // do PHP 8.5 em diante, pela mesma conexão
+```
+
+- **Quando ligar:** uma fonte chamada com frequência, por um worker de longa duração (PHP-FPM, um consumidor de fila), cuja latência é sobretudo a conexão e o aperto de mão: uma API de score ou de preço chamada em toda requisição. Uma fonte chamada de vez em quando não ganha nada.
+- **O que é compartilhado:** só respostas de DNS, sessões TLS e conexões. Nunca cookie (o PHP recusa num handle persistente) nem outra coisa que carregue dado de usuário. Cabeçalhos, corpo e autenticação vão em cada chamada, como antes, então uma conexão reaproveitada por outra requisição nunca leva a credencial da anterior. A biblioteca não usa autenticação presa à conexão (NTLM, Negotiate); quem estender o transporte não deve acrescentá-la a uma chamada com esta opção.
+- **A idade máxima:** o valor é por quantos segundos uma conexão pode ser reaproveitada (`CURLOPT_MAXLIFETIME_CONN`); passado esse tempo, a chamada seguinte abre uma nova. Sem idade uma conexão poderia ficar para sempre no endereço antigo de um serviço cujo DNS mudou. `HttpDataSource::DEFAULT_CONNECTION_LIFETIME` (60 s) é um bom começo; a libcurl continua fechando a conexão ociosa por mais tempo que o limite dela.
+- **Num worker de longa duração:** o handle vive enquanto o processo vive, um por worker do FPM. Cada worker mantém suas poucas conexões abertas entre requisições, dentro do cache de conexões da libcurl e da idade máxima; os servidores chamados veem essas conexões ociosas.
+- **Abaixo do PHP 8.5** a função não existe: a opção não tem efeito e não avisa nada, as chamadas saem como sem ela. `supportsPersistentConnections()` diz qual caso está rodando, para registrar ou conferir na partida.
+
+A opção mora na chamada (`HttpCall::$persistentConnectionLifetime`), então um lote pode misturar fontes com e sem ela, cada chamada decidindo por si, e uma fonte própria (`IHttpDataSource`) a liga passando o número ao `HttpCall` que monta. Todas as outras opções do transporte continuam iguais: redirecionamentos não são seguidos, só `http` e `https`, o caminho como foi montado, o tempo-limite por transferência.

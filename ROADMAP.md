@@ -398,9 +398,20 @@ Forward 070 (2026-12-08 to 2026-12-10): asked by a real consumer, a module engin
 
 ---
 
+## ✅ v2.21.0 — Persistent Connections for HTTP Data Sources (Shipped in v2.21.0)
+
+Forward 071 (2026-12-15 to 2026-12-16): PHP 8.5 brought `curl_share_init_persistent()`, and until then every batch of a resolution paid the DNS lookup, the TCP connection and the TLS handshake again. The release also carries the fixes that keep the library quiet on PHP 8.5 and 8.6 (see the CHANGELOG).
+
+### 36. Persistent cURL Share Handles for HTTP Data Sources ⚡ (Shipped in v2.21.0)
+- **Description:** An option of `HttpDataSource` (`persistentConnectionLifetime`), off by default, that makes its calls go through the one persistent cURL share handle of the process (`curl_share_init_persistent()`, PHP 8.5): DNS, TLS sessions and connections survive the end of the request, so the next batch to the same API skips the handshake, and a connection older than the given lifetime is never reused. Only DNS, TLS sessions and connections are shared, never cookies; headers, bodies and credentials stay per call. Below PHP 8.5 the option has no effect and raises nothing, because it only changes speed.
+- **Proof:** Module 56 against a keep-alive test server that numbers its connections (the second batch goes through the connection of the first, two sources share the one handle, a mixed batch decides per call, a new connection past the maximum age; below PHP 8.5 nothing changes and nothing warns), example 16.3 run as written, PHP 8.5 and 8.6 in the CI matrix.
+- **Goal:** A worker that resolves against the same APIs request after request stops paying the handshake every time.
+
+---
+
 ## 🗓️ Scheduled
 
-Nothing is scheduled: milestone 35 shipped in v2.20.0 (above); milestone 33d waits for its consumer (below).
+Nothing is scheduled: milestone 36 shipped in v2.21.0 (above); milestone 33d waits for its consumer (below).
 
 ### Previously scheduled (every one shipped on 2026-10-21)
 
@@ -420,7 +431,7 @@ Planned on 2026-10-18 from the unscheduled list and reordered on 2026-10-19, whe
 
 ## 🔭 Distant Future (no forward, no version)
 
-Moved here on 2026-10-18: none of them has a consumer in the ecosystem the library serves (Adianti hosts, the `PdoRepository`, the applications of the real consumer), and a milestone without a consumer is a promise the README cannot keep. Each one needs a written use case before it gets a forward. Milestone 15d (added on 2026-11-01) is the exception: it has a consumer, which is not blocked, and waits for its cases. Milestones 31b and 31c (added on 2026-11-11) are candidates left by milestone 31; 31c left this list when it shipped in v2.17.0 (above). Milestone 32 (added on 2026-11-15) is a satellite candidate frozen until after the MVP of the module engine; milestone 33, added the same day, left this list when its core hook shipped in v2.14.0 (above). Milestone 33d (added on 2026-11-19) holds the operations of the messaging hook left after 33c, which wait for their consumer.
+Moved here on 2026-10-18: none of them has a consumer in the ecosystem the library serves (Adianti hosts, the `PdoRepository`, the applications of the real consumer), and a milestone without a consumer is a promise the README cannot keep. Each one needs a written use case before it gets a forward. Milestone 15d (added on 2026-11-01) is the exception: it has a consumer, which is not blocked, and waits for its cases. Milestones 31b and 31c (added on 2026-11-11) are candidates left by milestone 31; 31c left this list when it shipped in v2.17.0 (above). Milestone 32 (added on 2026-11-15) is a satellite candidate frozen until after the MVP of the module engine; milestone 33, added the same day, left this list when its core hook shipped in v2.14.0 (above). Milestone 33d (added on 2026-11-19) holds the operations of the messaging hook left after 33c, which wait for their consumer. Milestone 37 (added on 2026-12-15) waits for the minimum PHP version, not for a consumer.
 
 ### 17. GraphQL AST & OpenAPI 3.1 Query Compilers 🔍
 - **Description:** Bidirectional AST compilers translating GraphQL query filters and OpenAPI 3.1 query parameter syntax directly into pure domain `ISpecification` trees.
@@ -451,6 +462,10 @@ Moved here on 2026-10-18: none of them has a consumer in the ecosystem the libra
   - **A long-running worker.** The loop that relays and consumes, with a clean stop on SIGTERM, is left to the application (supervisor, systemd). The candidate is a worker with signals, limits on memory and runs, and a documented example.
   - **More satellites.** AWS SQS FIFO, Apache Kafka and Azure Service Bus exist only as guidance in [Writing a satellite](docs/en/messaging/writing-a-satellite.md). Each would be a package of its own that passes the contract battery of v2.15.0.
 - **Why it waits:** the first consumer is the module engine (events between its modules), which will say which of these it needs. Each item needs its case written before a forward.
+
+### 37. Stream Errors as Exceptions (PHP 8.6) 🧯
+- **Description:** The file repositories and the file locks (`AbstractFileRepository`, `FilePerEntityRepository`, `InMemoryAndFileRepository`, `FileLockTrait`, `FileLockSynchronizer`) silence the warnings of `fopen`, `mkdir`, `rename`, `unlink` and `file_get_contents` and test the return value. PHP 8.6 lets a stream context throw a `StreamException` with the real cause instead (`error_mode` set to `StreamErrorMode::Exception`). The candidate is to read the cause from the exception and drop the silencing operator.
+- **Why it waits:** the minimum PHP version. With `php ^8.2`, every point would need two paths for years; it comes with the major version that raises the minimum to 8.6.
 
 ### 20. AI-Assisted Specification Synthesizer 🤖
 - **Description:** Rule synthesis assistant that generates optimized, non-contradictory specification trees (milestone 10 as the checker) from plain-text business requirements.

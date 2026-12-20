@@ -24,7 +24,7 @@ declare(strict_types=1);
  * @template T
  * @extends AbstractSpecification<T>
  * @implements ICompositeSpecification<T>
- * @version    2.0.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Core
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -571,8 +571,8 @@ abstract class AbstractCompositeSpecification extends AbstractSpecification impl
         AbstractCompositeSpecification $newSpecification,
         ISpecification $specificationToBeWrapped
     ): ICompositeSpecification {
-        $newSpecification->specifications->attach($specificationToBeWrapped);
-        $newSpecification->specifications->attach($this);
+        $newSpecification->specifications->offsetSet($specificationToBeWrapped);
+        $newSpecification->specifications->offsetSet($this);
 
         return $newSpecification;
     }

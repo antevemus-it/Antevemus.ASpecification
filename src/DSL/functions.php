@@ -12,7 +12,8 @@ declare(strict_types=1);
  * Features:
  * - Fluent candidate root specification initiation (specify)
  * - Logical predicate composition (allOf, anyOf, not, nor, noneOf)
- * - Identity and relational comparison (is, equalTo, equal, notEqual, greaterThan, lessThan, in, notIn)
+ * - Identity and relational comparison (equalTo, equal, notEqual, greaterThan, lessThan, in, notIn); is(),
+ *   an alias of equalTo() deprecated in 2.21.0, only below PHP 8.6 (src/DSL/is.php)
  * - Temporal and date validation (before, isBefore, after, isAfter, at, between)
  * - String evaluation and pattern matching (matches, contains, startsWith, endsWith); the text operators
  *   take `bool|TextComparison`, TextComparison::IgnoreCaseAndAccents ignoring accents too (2.1.0);
@@ -22,7 +23,7 @@ declare(strict_types=1);
  *   visible to the IDE and to static analysis
  * - Declarative method call on the candidate (calling, 1.6.0)
  *
- * @version    2.11.1
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage DSL
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -179,15 +180,11 @@ function noneOf(ISpecification ...$specifications): ISpecification
     return Spec::noneOf(...$specifications);
 }
 
-/**
- * Creates an identity/strict equality specification for the given value.
- *
- * @param mixed $value Expected value
- * @return ISpecification Leaf equality specification
- */
-function is(mixed $value): ISpecification
-{
-    return Spec::is($value);
+// is() lives in is.php and is loaded only below PHP 8.6. PHP 8.6 deprecated functions named is(), and the
+// notice comes when the declaration is compiled, called or not; a file required inside an if is compiled
+// only when the require runs. From PHP 8.6 on use equalTo().
+if (\PHP_VERSION_ID < 80600) {
+    require_once __DIR__ . '/is.php';
 }
 
 /**

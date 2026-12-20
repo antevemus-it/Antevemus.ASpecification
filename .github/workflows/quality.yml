@@ -1,14 +1,12 @@
 name: Quality
 
-# Forward 037, D8 items 1 and 4: the scheduled round of the guarantees of the specification algebra.
+# Forward 037, D8 items 1 and 4: the round of the guarantees of the specification algebra, run by hand before each
+# release (workflow_dispatch only, no schedule: the code does not change between releases).
 # - the extended soundness bench (ASPEC_SOUNDNESS_EXTENDED=1: more and deeper random trees, every composite
 #   pair instead of the pairs of the same family); the fixed part runs on every push (tests.yml);
 # - mutation testing of the algebra with Infection (scope and minimum score in infection.json5, registered
 #   in docs/contratos/RELEASING.md): a score below the minimum fails the run.
 on:
-  schedule:
-    # Mondays, 06:17 UTC.
-    - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:

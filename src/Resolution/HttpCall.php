@@ -13,7 +13,11 @@ use InvalidArgumentException;
  * seconds. The DataResolver runs the calls of a stage together in one `curl_multi`; redirects are
  * never followed, so the host of the call is the host of the URL.
  *
- * @version    1.10.0
+ * Since 2.21.0 a call may ask for a persistent connection (forward 071): from PHP 8.5 on, the transport keeps
+ * its DNS answer, TLS session and connection in the one persistent share handle of the process and reuses them
+ * for up to that many seconds; below PHP 8.5 the option has no effect.
+ *
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Resolution
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -28,6 +32,8 @@ final class HttpCall
      * @param array<string, string> $headers Request headers by name
      * @param string|null $body Request body (null for none)
      * @param float $timeout Time limit of the whole transfer, in seconds
+     * @param int|null $persistentConnectionLifetime Maximum age, in seconds, of a connection reused through the
+     *                      persistent share handle (PHP 8.5 on); null: no persistent connection
      * @throws InvalidArgumentException When a field is not valid (header with CR/LF, relative URL...)
      */
     public function __construct(
@@ -35,7 +41,8 @@ final class HttpCall
         public readonly string $url,
         public readonly array $headers = [],
         public readonly ?string $body = null,
-        public readonly float $timeout = 5.0
+        public readonly float $timeout = 5.0,
+        public readonly ?int $persistentConnectionLifetime = null
     ) {
         if (preg_match('/^[A-Z]+$/', $method) !== 1) {
             throw new InvalidArgumentException(sprintf('Invalid HTTP method "%s": an upper-case token is required.', $method));
@@ -57,6 +64,9 @@ final class HttpCall
         }
         if (!is_finite($timeout) || $timeout <= 0) {
             throw new InvalidArgumentException('The time limit of an HTTP call must be a positive number of seconds.');
+        }
+        if ($persistentConnectionLifetime !== null && $persistentConnectionLifetime < 1) {
+            throw new InvalidArgumentException('The maximum age of a persistent connection must be null or a whole number of seconds from 1 up.');
         }
     }
 }

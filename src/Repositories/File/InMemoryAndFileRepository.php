@@ -16,6 +16,7 @@ use Antevemus\ASpecification\Contracts\Repositories\IVolatileRepository;
 use Antevemus\ASpecification\Contracts\Repositories\IWriteBehindBackend;
 use Antevemus\ASpecification\Contracts\Repositories\PersistenceDefinition;
 use Antevemus\ASpecification\Contracts\Repositories\Serialization\IEntitySerializer;
+use Antevemus\ASpecification\Helpers\ObjectHash;
 use Antevemus\ASpecification\Repositories\AbstractRepository;
 use Antevemus\ASpecification\Repositories\PartitionRepository;
 use Antevemus\ASpecification\Repositories\InMemoryRepository;
@@ -54,7 +55,7 @@ use Antevemus\ASpecification\Helpers\SpecificationHelper;
  * @template T of IEntity
  * @extends AbstractRepository<T>
  * @implements IPersistentRepository<T>
- * @version    2.8.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories\File
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -702,7 +703,7 @@ class InMemoryAndFileRepository extends AbstractRepository implements
     {
         $id = $entity->getEntityId();
 
-        return is_scalar($id) ? (string) $id : spl_object_hash($entity);
+        return is_scalar($id) ? (string) $id : ObjectHash::of($entity);
     }
 
     /**

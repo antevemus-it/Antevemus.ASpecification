@@ -24,7 +24,7 @@ use Antevemus\ASpecification\Contracts\Repositories\Serialization\IEntitySeriali
  *   by other tools) is ignored, never hydrated into the entity (BUG-20261007-5MWT)
  * - The only serializer shipped since the PHP-native one was removed in 2.0.0
  *
- * @version    2.0.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories\Serialization
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -153,7 +153,6 @@ class JsonEntitySerializer implements IEntitySerializer
                 if (array_key_exists($name, $result)) {
                     continue;
                 }
-                $prop->setAccessible(true);
                 if ($prop->isInitialized($obj)) {
                     $val = $prop->getValue($obj);
                     $result[$name] = $this->normalizeValue($val);
@@ -222,7 +221,6 @@ class JsonEntitySerializer implements IEntitySerializer
                 }
                 $name = $prop->getName();
                 if (array_key_exists($name, $data)) {
-                    $prop->setAccessible(true);
                     $val = $this->denormalizeValue($prop, $data[$name]);
                     $prop->setValue($obj, $val);
                 }

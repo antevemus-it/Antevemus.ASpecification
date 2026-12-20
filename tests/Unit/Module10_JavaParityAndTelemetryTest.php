@@ -116,7 +116,7 @@ class Module10_JavaParityAndTelemetryTest extends TestCase
             Spec::equalTo('ADMIN')
         );
         $dump = InstrumentationUtils::dumpSpecificationTree($complexSpec);
-        $this->assertTrue(str_contains($dump, 'AndSpecification'));
+        $this->assertEquals("- AndSpecification\n  - GreaterThanSpecification\n  - EqualSpecification\n", $dump);
     }
 
     private function testRemainderUnsatisfiedByOnCompositeSpecification(): void

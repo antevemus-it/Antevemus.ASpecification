@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Antevemus\ASpecification\Entities;
 
 use Antevemus\ASpecification\Contracts\Entities\IEntity;
+use Antevemus\ASpecification\Helpers\ObjectHash;
 use DateTimeImmutable;
 use DateTimeInterface;
 use LogicException;
@@ -35,7 +36,7 @@ use UnitEnum;
  * - Reflective string form listing the entity's properties (__toString)
  * - Domain object classification indicators (isEntity, isValueObject)
  *
- * @version    1.4.4
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Entities
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -161,7 +162,7 @@ abstract class AbstractEntity implements IEntity, Stringable
         }
 
         if (is_object($id)) {
-            return spl_object_hash($id);
+            return ObjectHash::of($id);
         }
 
         return md5(serialize($id));

@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml/badge.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/actions/workflows/tests.yml)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://php.net)
-[![Latest Version](https://img.shields.io/badge/Release-v2.20.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.20.0)
+[![Latest Version](https://img.shields.io/badge/Release-v2.21.0-blue.svg)](https://github.com/antevemus-it/Antevemus.ASpecification/releases/tag/v2.21.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-45%2F45%20Suites%20Pass%20(373040%20Assertions)%20%2B%20Domian%20Parity%20230-success)](docs/pt-BR/quality/tests.md)
 [![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20Evans%20%26%20Fowler%20Specification-orange)](http://www.martinfowler.com/apsupp/spec.pdf)
@@ -61,7 +61,7 @@ $where->getParameters();  // [':p1' => 18, ':p2' => 'ACTIVE']
   - `ext-mbstring` (obrigatória desde a v1.5.0: especificações de string case-insensitive com Unicode, `mb_strtolower`)
   - `ext-intl` *(opcional: `TextComparison::IgnoreCaseAndAccents`, a comparação de texto que também ignora acentos, exemplos 20 e 20.1; sem ela essa opção é recusada com `MissingExtensionException` e todo o resto funciona)*
   - `ext-sysvsem` *(opcional: `SysVSemaphoreSynchronizer`, o lock leitores/escritor compartilhado entre processos por semáforos SysV IPC, Linux/Unix)*
-  - `ext-curl` *(opcional: `HttpDataSource`, a busca HTTP concorrente do `DataResolver`, Módulo 21; sem ela uma fonte HTTP é recusada ao ser registrada e o `CallableDataSource` continua funcionando)*
+  - `ext-curl` *(opcional: `HttpDataSource`, a busca HTTP concorrente do `DataResolver`, Módulo 21; sem ela uma fonte HTTP é recusada ao ser registrada e o `CallableDataSource` continua funcionando; do PHP 8.5 em diante, uma fonte HTTP também pode manter a conexão entre requisições, Módulo 56)*
   - `ext-pdo` *(opcional, com o driver do seu banco: `PdoRepository` (Módulos 22, 25 e 26), os stores PDO da máquina de estados, o `PdoRuleCatalog` e a outbox PDO e o store PDO de estado dos gatilhos de eventos de domínio (Módulos 23 e 24))*
 - **Dependência**: uma, do mesmo autor, sem dependências próprias: [`antevemus/adeep-property-access`](https://github.com/antevemus-it/Antevemus.ADeepPropertyAccess) `^1.0` (desde a v2.0.0), o acessor de propriedades compartilhado com o ALinq, para que as duas bibliotecas leiam o mesmo valor do mesmo candidato (exemplo 10.1). O Composer a instala.
 - **Pacote opcional**: `antevemus/alinq-collection` `^2.2.0` para `ALinqBridge` (retornos tipados `IALinqCollection`/`IALinqLazyCollection`), `ALinqSpecificationVisitor` e streaming lazy O(1) sobre `IRepository::iterate()` (exige PHP 8.4; o ALinq só lê propriedade não pública marcada com `#[Specifiable]`, a mesma regra deste pacote, e a 2.0 dele resolve propriedades pelo mesmo acessor compartilhado).
@@ -139,7 +139,7 @@ Uma linha por página, agrupadas como na navegação; o número entre parêntese
 
 **Resolução de dados**
 
-- [Resolução concorrente](docs/pt-BR/resolution/concurrent.md) (exemplos 16 e 16.2) · [EN](docs/en/resolution/concurrent.md): `Spec::external()` e o `DataResolver`: dados externos buscados em paralelo; o motivo e o tempo de espera de uma chamada HTTP que falhou.
+- [Resolução concorrente](docs/pt-BR/resolution/concurrent.md) (exemplos 16, 16.2 e 16.3) · [EN](docs/en/resolution/concurrent.md): `Spec::external()` e o `DataResolver`: dados externos buscados em paralelo; o motivo e o tempo de espera de uma chamada HTTP que falhou; conexões persistentes entre requisições.
 - [Fontes assíncronas](docs/pt-BR/resolution/async.md) (exemplo 22.2) · [EN](docs/en/resolution/async.md): `AsyncDataSource`: envia uma vez, consulta depois.
 - [Fontes adiadas](docs/pt-BR/resolution/deferred.md) (exemplo 16.1) · [EN](docs/en/resolution/deferred.md): `IDeferredDataSource` e `IStageTransport`: o gancho pelo qual um pacote satélite busca juntas as fontes não HTTP de um estágio.
 
@@ -186,8 +186,8 @@ Uma linha por página, agrupadas como na navegação; o número entre parêntese
 
 ## 🧪 Qualidade
 
-- **Runner:** `php tests/run_all.php`, 48/48 suítes, 419 935 asserções, zero regressões (o relatório: [Testes](docs/pt-BR/quality/tests.md)).
-- **PHPUnit:** `vendor/bin/phpunit`, 791 testes e 504.131 asserções, a suíte de paridade com o Domian (230 testes) inclusa.
+- **Runner:** `php tests/run_all.php`, 49/49 suítes, 419 975 asserções, zero regressões (o relatório: [Testes](docs/pt-BR/quality/tests.md)).
+- **PHPUnit:** `vendor/bin/phpunit`, 816 testes e 504.284 asserções, a suíte de paridade com o Domian (230 testes) inclusa.
 - **Bancada de solidez:** toda promessa da álgebra conferida contra a avaliação sobre um pool de mais de 700 especificações, com uma guarda que reprova quando falta uma classe de especificação nele.
 - **Paridade SQL:** as mesmas respostas em memória e no PostgreSQL 17, no MySQL 8.4 e no MariaDB 11.4, no CI.
 - **Teste de mutação:** Infection com um mínimo que só sobe, hoje 89 (90,54% de MSI medido na 2.5.0).

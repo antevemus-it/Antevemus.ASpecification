@@ -66,10 +66,25 @@ use Throwable;
  * );
  * </code>
  *
+ * Persistent connections (since 2.21.0, forward 071, off by default): with `persistentConnectionLifetime`, from PHP
+ * 8.5 on, the DNS answer, the TLS session and the connection of the source's calls are kept in the one persistent
+ * share handle of the process (curl_share_init_persistent()) and reused by the next calls of the same worker, in
+ * this request or a later one, for up to that many seconds (a connection is not kept on an old address after the
+ * DNS of the service changes). Only those three are shared, never cookies; headers, body and authentication stay
+ * per call. Below PHP 8.5 the option has no effect and raises nothing (supportsPersistentConnections() tells).
+ *
+ * <code>
+ * $rates = new HttpDataSource(
+ *     baseUrl: 'https://rates.example.com',
+ *     path: '/v1/rates/{currency}',
+ *     persistentConnectionLifetime: HttpDataSource::DEFAULT_CONNECTION_LIFETIME,
+ * );
+ * </code>
+ *
  * Requires `ext-curl` (a `suggest` of the package): DataSourceRegistry::register() refuses an HTTP
  * source when the extension is not loaded.
  *
- * @version    2.12.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Resolution
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -78,6 +93,9 @@ use Throwable;
  */
 final class HttpDataSource implements IHttpDataSource
 {
+    /** Maximum age, in seconds, of a reused connection for whoever has no better number (2.21.0). */
+    public const DEFAULT_CONNECTION_LIFETIME = 60;
+
     private readonly string $baseUrl;
     private readonly string $scheme;
     private readonly string $host;
@@ -107,6 +125,8 @@ final class HttpDataSource implements IHttpDataSource
      * @param (Closure(int, array<string, string>, string): (string|HttpErrorClassification|null))|null $classifyError
      *                     Reads the reason (and optionally the delay) of a response outside 2xx (null: no reason; the
      *                     delay still comes from the `Retry-After` header)
+     * @param int|null $persistentConnectionLifetime Maximum age, in seconds, of a connection kept and reused through
+     *                     the persistent share handle of the process (PHP 8.5 on; no effect below); null: off
      * @throws InvalidArgumentException When the base URL, the template, the method, a header or a number is not valid
      */
     public function __construct(
@@ -119,7 +139,8 @@ final class HttpDataSource implements IHttpDataSource
         private readonly float $timeout = 5.0,
         private readonly int $cost = 0,
         private readonly ?int $ttl = null,
-        private readonly ?Closure $classifyError = null
+        private readonly ?Closure $classifyError = null,
+        private readonly ?int $persistentConnectionLifetime = null
     ) {
         $parts = parse_url($baseUrl);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
@@ -167,7 +188,7 @@ final class HttpDataSource implements IHttpDataSource
             throw new InvalidArgumentException('The time limit of an HTTP data source must be a positive number of seconds.');
         }
         // Validates the method and the headers once, at construction, with the rules of HttpCall.
-        new HttpCall($method, $this->baseUrl . '/', $headers, null, $timeout);
+        new HttpCall($method, $this->baseUrl . '/', $headers, null, $timeout, $persistentConnectionLifetime);
         if ($ttl !== null && $ttl < 0) {
             throw new InvalidArgumentException('The TTL of a data source cannot be negative.');
         }
@@ -182,6 +203,15 @@ final class HttpDataSource implements IHttpDataSource
     public static function isSupported(): bool
     {
         return CurlMultiTransport::isAvailable();
+    }
+
+    /**
+     * True when the runtime keeps connections between requests (curl_share_init_persistent(), PHP 8.5 on). When
+     * false, a source with `persistentConnectionLifetime` works the same, without reusing anything.
+     */
+    public static function supportsPersistentConnections(): bool
+    {
+        return function_exists('curl_share_init_persistent');
     }
 
     /**
@@ -208,7 +238,7 @@ final class HttpDataSource implements IHttpDataSource
 
         $body = $this->body !== null ? ($this->body)($request->parameters) : null;
 
-        return new HttpCall($this->method, $url, $this->headers, $body, $this->timeout);
+        return new HttpCall($this->method, $url, $this->headers, $body, $this->timeout, $this->persistentConnectionLifetime);
     }
 
     /**

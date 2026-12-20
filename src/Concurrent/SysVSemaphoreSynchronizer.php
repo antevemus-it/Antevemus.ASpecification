@@ -53,7 +53,7 @@ use SysvSemaphore;
  * - Reentrancy per execution context, in all four mode combinations
  * - Permits restored when the block throws, on release(), on destruction and on process death
  *
- * @version    1.5.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Concurrent
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -430,7 +430,7 @@ class SysVSemaphoreSynchronizer extends AbstractSynchronizer
         if ($fiber === null) {
             return $this->mainDepth;
         }
-        return $this->fiberDepths->contains($fiber) ? $this->fiberDepths[$fiber] : 0;
+        return $this->fiberDepths->offsetExists($fiber) ? $this->fiberDepths[$fiber] : 0;
     }
 
     private function enter(): void
@@ -452,7 +452,7 @@ class SysVSemaphoreSynchronizer extends AbstractSynchronizer
         }
         $depth = $this->currentDepth() - 1;
         if ($depth <= 0) {
-            $this->fiberDepths->detach($fiber);
+            $this->fiberDepths->offsetUnset($fiber);
         } else {
             $this->fiberDepths[$fiber] = $depth;
         }

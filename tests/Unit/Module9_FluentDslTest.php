@@ -20,7 +20,7 @@ use DateTimeInterface;
 use InvalidArgumentException;
 
 use function Antevemus\ASpecification\DSL\{
-    specify, prop, property, is, not, isBefore, before, after, isAfter, afterOrAtTheSameTimeAs,
+    specify, prop, property, not, isBefore, before, after, isAfter, afterOrAtTheSameTimeAs,
     allOf, anyOf, equal, equalTo, notEqual, greaterThan, lessThan, in,
     alwaysTrue, alwaysFalse, isNull, isNotNull, contains, startsWith, calling, isTrue
 };
@@ -272,9 +272,9 @@ class Module9_FluentDslTest extends TestCase
 
         // Código PHP 100% idêntico ao Java Domian via functions
         $spec = specify(CustomerDummy::class)
-            ->where("gender", is("FEMALE"))
+            ->where("gender", equalTo("FEMALE"))
             ->and("membershipDate", isBefore($oneYearAgo))
-            ->or("gender", is("MALE"))
+            ->or("gender", equalTo("MALE"))
             ->and("birthDate", not(afterOrAtTheSameTimeAs($tenYearsAgo)));
 
         $c1 = new CustomerDummy("FEMALE", new DateTimeImmutable("-3 years"), new DateTimeImmutable("-22 years"));
@@ -287,7 +287,7 @@ class Module9_FluentDslTest extends TestCase
         $this->assertTrue($spec->isSatisfiedBy($c3));
 
         // Testes de funções isoladas
-        $this->assertTrue(is("TEST")->isSatisfiedBy("TEST"));
+        $this->assertTrue(equalTo("TEST")->isSatisfiedBy("TEST"));
         $this->assertTrue(equal(42)->isSatisfiedBy(42));
         $this->assertTrue(greaterThan(10)->isSatisfiedBy(11));
         $this->assertTrue(lessThan(10)->isSatisfiedBy(9));
@@ -310,8 +310,8 @@ class Module9_FluentDslTest extends TestCase
     {
         // Regra: Deve ser ADMIN E NÃO pode ter status BANNED
         $spec = specify(CustomerDummy::class)
-            ->where("gender", is("MALE"))
-            ->andNot("status", is("BANNED"));
+            ->where("gender", equalTo("MALE"))
+            ->andNot("status", equalTo("BANNED"));
 
         $valid = new CustomerDummy("MALE", new DateTimeImmutable("-1 year"), new DateTimeImmutable("-20 years"), "ACTIVE");
         $banned = new CustomerDummy("MALE", new DateTimeImmutable("-1 year"), new DateTimeImmutable("-20 years"), "BANNED");
@@ -321,8 +321,8 @@ class Module9_FluentDslTest extends TestCase
 
         // Regra com orNot de propriedade
         $specOrNot = specify(CustomerDummy::class)
-            ->where("gender", is("FEMALE"))
-            ->orNot("status", is("SUSPENDED"));
+            ->where("gender", equalTo("FEMALE"))
+            ->orNot("status", equalTo("SUSPENDED"));
 
         $femaleSuspended = new CustomerDummy("FEMALE", new DateTimeImmutable("-1 year"), new DateTimeImmutable("-20 years"), "SUSPENDED");
         $maleActive = new CustomerDummy("MALE", new DateTimeImmutable("-1 year"), new DateTimeImmutable("-20 years"), "ACTIVE");
@@ -335,7 +335,7 @@ class Module9_FluentDslTest extends TestCase
 
     private function testEdgeCasesAndValidationExceptions(): void
     {
-        $spec = specify(CustomerDummy::class)->where("gender", is("FEMALE"));
+        $spec = specify(CustomerDummy::class)->where("gender", equalTo("FEMALE"));
 
         // and("prop", null) deve disparar exceção
         $this->assertThrows(
@@ -362,7 +362,7 @@ class Module9_FluentDslTest extends TestCase
         );
 
         // Propriedade inexistente no evaluate()
-        $specInexistente = specify(CustomerDummy::class)->where("propriedadeInexistente", is("qualquer"));
+        $specInexistente = specify(CustomerDummy::class)->where("propriedadeInexistente", equalTo("qualquer"));
         $candidato = new CustomerDummy("FEMALE", new DateTimeImmutable(), new DateTimeImmutable());
 
         $this->assertThrows(InvalidArgumentException::class, fn() => $specInexistente->isSatisfiedBy($candidato));

@@ -12,7 +12,7 @@ While most PHP specification libraries stop at primitive Boolean checks (`isSati
 | **Deep Nested Property Resolution** | ⚠️ Strict reflection | ⚠️ Public getters only | ✅ **Dot-notation** (`PropertyAccess`, shared with ALinq) for deep objects and associative arrays |
 | **Database-Driven Dynamic Rule Engine** | ❌ None | ❌ None | ✅ Dynamic compilation from relational catalog tables (`RuleDefinition`) |
 | **Document Matrix Requirement Algebra** | ❌ None | ❌ None | ✅ `ALL`, `ANY`, `ONE_OF_SET` aggregation modes with rich verdict reports |
-| **Fluent Chaining & Natural Domain DSL** | ⚠️ Basic | ⚠️ Partial | ✅ Natural English syntax (`Spec::specify()->where()->and()->or()`) + helpers (`prop()`, `is()`, `not()`) |
+| **Fluent Chaining & Natural Domain DSL** | ⚠️ Basic | ⚠️ Partial | ✅ Natural English syntax (`Spec::specify()->where()->and()->or()`) + helpers (`prop()`, `equalTo()`, `not()`) |
 | **Venn Set Subsumption & Remainder** | ✅ Complete | ❌ Absent in almost all libs | ✅ `isGeneralizationOf`, `isSpecialCaseOf`, `isDisjointWith`, `remainderUnsatisfiedBy` |
 | **DAG Partitioning $O(1)$** | ✅ Supported | ❌ Extremely rare | ✅ Partitioned repositories with early disjoint branch pruning |
 | **State Machine With Explained Denials** | ❌ None | ❌ None | ✅ Guards are specifications: a rejection carries code, message and severity; outbox, idempotency and persisted deadlines |

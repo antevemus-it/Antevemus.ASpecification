@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Antevemus\ASpecification\Repositories;
 
 use Antevemus\ASpecification\Contracts\Entities\IEntity;
+use Antevemus\ASpecification\Helpers\ObjectHash;
 use Antevemus\ASpecification\Specifications\Collection\AllEntitiesSpecification;
 use Antevemus\ASpecification\Contracts\Repositories\Exceptions\RepositoryException;
 use Antevemus\ASpecification\Contracts\Repositories\IEntityPersistenceMetaData;
@@ -25,7 +26,7 @@ use Antevemus\ASpecification\Contracts\Repositories\PersistenceDefinition;
  * @template T of IEntity
  * @extends PartitionRepository<T>
  * @implements IPersistentRepository<T>
- * @version    1.4.4
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -54,7 +55,7 @@ class PersistentPartitionRepository extends PartitionRepository implements IPers
         if ($this->underlyingRepository instanceof IPersistentRepository) {
             return $this->underlyingRepository->getRepositoryId();
         }
-        return 'partition-' . spl_object_hash($this);
+        return 'partition-' . ObjectHash::of($this);
     }
 
     /**

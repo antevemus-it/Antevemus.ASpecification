@@ -765,7 +765,8 @@ final class SpecificationCodecTest extends TestCase
             self::fail('refused');
         } catch (SpecificationCodecException $e) {
             self::assertInstanceOf(\JsonException::class, $e->getPrevious());
-            self::assertSame('Malformed specification JSON: Control character error, possibly incorrectly encoded.', $e->getMessage());
+            // The text after the prefix is PHP's and changes between versions (BUG-20261216-7525)
+            self::assertSame('Malformed specification JSON: ' . $e->getPrevious()->getMessage() . '.', $e->getMessage());
         }
     }
 
@@ -869,11 +870,94 @@ final class SpecificationCodecTest extends TestCase
             $codec->fromJson($lists(6));
             self::fail('refused');
         } catch (SpecificationCodecException $e) {
-            self::assertSame('Malformed specification JSON: Maximum stack depth exceeded.', $e->getMessage());
+            self::assertInstanceOf(\JsonException::class, $e->getPrevious());
+            self::assertSame(JSON_ERROR_DEPTH, $e->getPrevious()->getCode(), 'refused by json_decode, before the walk');
+            self::assertSame('Malformed specification JSON: ' . $e->getPrevious()->getMessage() . '.', $e->getMessage());
         }
         // The deepest document the limits accept is written and read back
         $deepest = new AndSpecification(Spec::isNull(), Spec::in([[1]]));
         self::assertTrue($codec->fromJson($codec->toJson($deepest))->equals($deepest));
+    }
+
+    /**
+     * BUG-20261216-7525: the text after a codec prefix is written by PHP, and PHP 8.6 changed it (it
+     * added the position and reclassified an unterminated string). What the codec guarantees is the
+     * class, the empty path, the JsonException as the previous one with the code PHP gives, and the
+     * message as the prefix, the text of PHP and a period, on every supported version.
+     */
+    public function testMalformedJsonCarriesTheTextOfPhpAfterThePrefix(): void
+    {
+        $lists = static fn(int $count): string => '{"v":1,"spec":{"t":"in","v":' . str_repeat('[', $count) . '1' . str_repeat(']', $count) . '}}';
+        // [codec, text, the depth the codec gives json_decode (3 x maxDepth + 2; any depth above the nesting for the others)]
+        $cases = [
+            'unterminated string' => [new SpecificationCodec(), '{"v":1,"', 512],
+            'trailing comma' => [new SpecificationCodec(), '{"v":1,', 512],
+            'empty' => [new SpecificationCodec(), '', 512],
+            'invalid UTF-8' => [new SpecificationCodec(), "{\"v\":1,\"spec\":{\"t\":\"eq\",\"v\":\"\xB1\x31\"}}", 512],
+            'too deep' => [new SpecificationCodec(2), $lists(6), 8],
+        ];
+        foreach ($cases as $name => [$codec, $json, $depth]) {
+            json_decode($json, true, $depth);
+            $code = json_last_error();
+            self::assertNotSame(JSON_ERROR_NONE, $code, $name);
+            try {
+                $codec->fromJson($json);
+                self::fail('refused: ' . $name);
+            } catch (SpecificationCodecException $e) {
+                $previous = $e->getPrevious();
+                self::assertSame(SpecificationCodecException::class, $e::class, $name);
+                self::assertSame('', $e->path, $name);
+                self::assertSame(0, $e->getCode(), $name);
+                self::assertInstanceOf(\JsonException::class, $previous, $name);
+                self::assertSame($code, $previous->getCode(), $name);
+                self::assertSame('Malformed specification JSON: ' . $previous->getMessage() . '.', $e->getMessage(), $name);
+            }
+        }
+
+        // The same on the way out: the text of json_encode after the prefix of toJson()
+        json_encode("\xB1\x31");
+        $code = json_last_error();
+        self::assertSame(JSON_ERROR_UTF8, $code);
+        try {
+            (new SpecificationCodec())->toJson(Spec::equal("\xB1\x31"));
+            self::fail('invalid UTF-8 has no JSON form');
+        } catch (SpecificationCodecException $e) {
+            $previous = $e->getPrevious();
+            self::assertSame('', $e->path);
+            self::assertInstanceOf(\JsonException::class, $previous);
+            self::assertSame($code, $previous->getCode());
+            self::assertSame('The specification has no JSON form: ' . $previous->getMessage() . '.', $e->getMessage());
+        }
+    }
+
+    /**
+     * Guard of BUG-20261216-7525: no test pins the text PHP writes after a codec prefix. That text
+     * changes between PHP versions; a test compares with the previous JsonException instead.
+     */
+    public function testNoTestPinsTheTextOfPhpAfterACodecPrefix(): void
+    {
+        $prefixes = ['Malformed specification JSON: ', 'The specification has no JSON form: '];
+        $root = dirname(__DIR__);
+        $found = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+            foreach (token_get_all((string) file_get_contents($file->getPathname())) as $token) {
+                if (!is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                    continue;
+                }
+                $text = substr($token[1], 1, -1);
+                foreach ($prefixes as $prefix) {
+                    if (str_starts_with($text, $prefix) && strlen($text) > strlen($prefix)) {
+                        $found[] = substr($file->getPathname(), strlen($root) + 1) . ':' . $token[2] . ' ' . $token[1];
+                    }
+                }
+            }
+        }
+        sort($found, SORT_NATURAL);
+        self::assertSame([], $found, 'The text after a codec prefix is written by PHP and changes between versions: compare with the previous JsonException.');
     }
 
     public function testADocumentEmbeddedByALeafKeepsTheStateOfTheOuterOne(): void
@@ -946,8 +1030,9 @@ final class SpecificationCodecTest extends TestCase
             $codec->toJson(Spec::equal("\xB1\x31"));
             self::fail('invalid UTF-8 has no JSON form');
         } catch (SpecificationCodecException $e) {
-            self::assertSame('The specification has no JSON form: Malformed UTF-8 characters, possibly incorrectly encoded.', $e->getMessage());
             self::assertInstanceOf(\JsonException::class, $e->getPrevious());
+            self::assertSame(JSON_ERROR_UTF8, $e->getPrevious()->getCode());
+            self::assertSame('The specification has no JSON form: ' . $e->getPrevious()->getMessage() . '.', $e->getMessage());
         }
         self::assertTrue($codec->decode($codec->encode(Spec::equal("\xB1\x31")))->equals(Spec::equal("\xB1\x31")), 'the array form keeps any text');
     }

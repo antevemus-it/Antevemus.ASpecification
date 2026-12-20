@@ -20,7 +20,12 @@ use Antevemus\ASpecification\Contracts\Repositories\IRepository;
  * - Node counting and navigation across partition DAGs
  * - Formatted hierarchical specification AST dump
  *
- * @version    1.1.0
+ * Class names are written by their short name. An anonymous class is written as the short name of the
+ * base PHP named it after (its parent, its first interface or "class") followed by "@anonymous", such as
+ * AbstractCompositeSpecification@anonymous for the root of Spec::specify(): never the NUL byte and the
+ * path of the file that PHP puts in the name it generates.
+ *
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Contracts\Helpers
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -56,6 +61,10 @@ interface IInstrumentationUtils
 
     /**
      * Generate a textual tree representation of a specification's structure.
+     *
+     * One line per node, "- " and the short class name, each level indented by two more spaces. The
+     * children of a composite are the ones ICompositeSpecification::getSpecifications() returns, in that
+     * order; a node already on its own path is printed with " (cycle)" and not walked again.
      *
      * @param ISpecification $specification Specification to inspect
      * @param int $indent Initial indentation level

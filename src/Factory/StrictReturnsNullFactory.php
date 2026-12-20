@@ -29,7 +29,7 @@ use Throwable;
  *   without arguments, otherwise null (Java: a(String.class) -> "", a(Double.class) -> null; a composite
  *   carrying a scalar type name, which Spec::specify() does not build, behaves the same way:
  *   'string' -> '', the others -> null);
- * - a composite with property clauses (Spec::specify(T::class)->where('f1', is('v'))->and('f2', is(42)))
+ * - a composite with property clauses (Spec::specify(T::class)->where('f1', equalTo('v'))->and('f2', equalTo(42)))
  *   -> an instance of T built from the clause values, STRICTLY through the class's own creation means:
  *   the public constructor whose parameters are matched BY NAME to the clauses (every required
  *   parameter must be covered), else a public static factory method returning T (createInstance(...)
@@ -45,7 +45,7 @@ use Throwable;
  *
  * @template T
  * @implements IObjectFactory<T>
- * @version    1.4.4
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Factory
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>

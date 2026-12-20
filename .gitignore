@@ -363,6 +363,7 @@ FodyWeavers.xsd
 
 .agents/
 .claude/
+.kiro/
 .reversa/
 AGENTS.md
 CLAUDE.md

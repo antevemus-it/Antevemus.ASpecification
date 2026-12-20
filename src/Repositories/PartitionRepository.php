@@ -19,6 +19,7 @@ use Antevemus\ASpecification\Contracts\Repositories\IRepository;
 use Antevemus\ASpecification\Contracts\Repositories\ITextualFormatRepository;
 use Antevemus\ASpecification\Contracts\Repositories\IVolatileRepository;
 use Antevemus\ASpecification\FeatureFlags\IFeatureFlagErrorReporter;
+use Antevemus\ASpecification\Helpers\ObjectHash;
 use Antevemus\ASpecification\Serialization\SpecificationCodec;
 use Antevemus\ASpecification\Specifications\Logical\AlwaysTrueSpecification;
 use Closure;
@@ -75,7 +76,7 @@ use Throwable;
  * @template T of IEntity
  * @extends AbstractRepository<T>
  * @implements IPartitionRepository<T>
- * @version    2.8.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -653,10 +654,10 @@ class PartitionRepository extends AbstractRepository implements IPartitionReposi
      */
     private function attachPartition(IPartitionRepository $partition): void
     {
-        if ($this->subPartitions->contains($partition)) {
+        if ($this->subPartitions->offsetExists($partition)) {
             return;
         }
-        $this->subPartitions->attach($partition);
+        $this->subPartitions->offsetSet($partition);
         self::$graphVersion++;
         if ($this->routingIndex !== null) {
             if (self::$dagRoutingEnabled) {
@@ -687,10 +688,10 @@ class PartitionRepository extends AbstractRepository implements IPartitionReposi
      */
     private function detachPartition(IPartitionRepository $partition): void
     {
-        if (!$this->subPartitions->contains($partition)) {
+        if (!$this->subPartitions->offsetExists($partition)) {
             return;
         }
-        $this->subPartitions->detach($partition);
+        $this->subPartitions->offsetUnset($partition);
         self::$graphVersion++;
         if ($this->routingIndex !== null && !self::$dagRoutingEnabled) {
             $this->dropRouting();
@@ -989,17 +990,17 @@ class PartitionRepository extends AbstractRepository implements IPartitionReposi
     private function collectDescendants(SplObjectStorage $visited, array &$result): void
     {
         foreach ($this->subPartitions as $partition) {
-            if ($visited->contains($partition)) {
+            if ($visited->offsetExists($partition)) {
                 continue;
             }
-            $visited->attach($partition);
+            $visited->offsetSet($partition);
             $result[] = $partition;
             if ($partition instanceof self) {
                 $partition->collectDescendants($visited, $result);
             } else {
                 foreach ($partition->getAllPartitions() as $descendant) {
-                    if (!$visited->contains($descendant)) {
-                        $visited->attach($descendant);
+                    if (!$visited->offsetExists($descendant)) {
+                        $visited->offsetSet($descendant);
                         $result[] = $descendant;
                     }
                 }
@@ -1485,12 +1486,12 @@ class PartitionRepository extends AbstractRepository implements IPartitionReposi
         do {
             $pending = [];
             foreach ($this->subPartitions as $partition) {
-                if (!$visited->contains($partition)) {
+                if (!$visited->offsetExists($partition)) {
                     $pending[] = $partition;
                 }
             }
             foreach ($pending as $partition) {
-                $visited->attach($partition);
+                $visited->offsetSet($partition);
                 foreach ($partition->iterateAllEntitiesSpecifiedBy($specification) as $entity) {
                     $key = self::identityKey($entity);
                     if (isset($seen[$key])) {
@@ -1561,7 +1562,7 @@ class PartitionRepository extends AbstractRepository implements IPartitionReposi
     protected static function identityKey(IEntity $entity): string
     {
         $id = $entity->getEntityId();
-        return is_scalar($id) ? 'id:' . (string) $id : 'obj:' . spl_object_hash($entity);
+        return is_scalar($id) ? 'id:' . (string) $id : 'obj:' . ObjectHash::of($entity);
     }
 
     /**

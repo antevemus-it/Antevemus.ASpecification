@@ -35,7 +35,7 @@ use Throwable;
  * - Domian message builders: "Testing X.y()...", "#pid  message", "[mem: used/limit]", stack traces,
  *   US-style pretty printing of large numbers, partition repository listing
  *
- * @version    1.4.4
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Helpers
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -93,11 +93,11 @@ final class InstrumentationUtils implements IInstrumentationUtils
     public static function inspectRepositoryHierarchy(IRepository $repository, int $indent = 0): string
     {
         $prefix = str_repeat('  ', $indent);
-        $className = (new \ReflectionClass($repository))->getShortName();
+        $className = self::shortClassName($repository);
 
         if ($repository instanceof IPartitionRepository) {
             $spec = $repository->getSpecification();
-            $specClass = $spec !== null ? (new \ReflectionClass($spec))->getShortName() : 'all';
+            $specClass = $spec !== null ? self::shortClassName($spec) : 'all';
             $output = sprintf("%s* [Partition] %s (spec: %s)\n", $prefix, $className, $specClass);
 
             foreach ($repository->getDirectPartitions() as $child) {
@@ -133,27 +133,35 @@ final class InstrumentationUtils implements IInstrumentationUtils
      */
     public static function dumpSpecificationTree(ISpecification $specification, int $indent = 0): string
     {
-        $prefix = str_repeat('  ', $indent);
-        $className = (new \ReflectionClass($specification))->getShortName();
-        $output = sprintf("%s- %s\n", $prefix, $className);
+        return self::dumpSpecificationNode($specification, $indent, []);
+    }
 
+    /**
+     * One line per node; the children of a composite (ICompositeSpecification::getSpecifications(), the
+     * contract every composite fulfils) one level below it. A node already on its own path is marked
+     * "(cycle)" and not walked again.
+     *
+     * @param ISpecification $specification Node to print
+     * @param int $indent Indentation level of the node
+     * @param array<int, true> $ancestors spl_object_id() of the nodes on the path down to this one
+     * @return string
+     */
+    private static function dumpSpecificationNode(ISpecification $specification, int $indent, array $ancestors): string
+    {
+        $prefix = str_repeat('  ', $indent);
+        $className = self::shortClassName($specification);
+        $id = spl_object_id($specification);
+        if (isset($ancestors[$id])) {
+            return sprintf("%s- %s (cycle)\n", $prefix, $className);
+        }
+
+        $output = sprintf("%s- %s\n", $prefix, $className);
         if ($specification instanceof ICompositeSpecification) {
-            try {
-                $ref = new \ReflectionObject($specification);
-                if ($ref->hasProperty('specifications')) {
-                    $prop = $ref->getProperty('specifications');
-                    $prop->setAccessible(true);
-                    $children = $prop->getValue($specification);
-                    if ($children instanceof \SplObjectStorage || is_iterable($children)) {
-                        foreach ($children as $child) {
-                            if ($child instanceof ISpecification) {
-                                $output .= self::dumpSpecificationTree($child, $indent + 1);
-                            }
-                        }
-                    }
+            $ancestors[$id] = true;
+            foreach ($specification->getSpecifications() as $child) {
+                if ($child instanceof ISpecification) {
+                    $output .= self::dumpSpecificationNode($child, $indent + 1, $ancestors);
                 }
-            } catch (\Throwable) {
-                // Silent fallback
             }
         }
 
@@ -190,7 +198,7 @@ final class InstrumentationUtils implements IInstrumentationUtils
      */
     public static function buildSimpleClassMethodString(object $instance, string $methodName): string
     {
-        return (new \ReflectionClass($instance))->getShortName() . '.' . $methodName . '()';
+        return self::shortClassName($instance) . '.' . $methodName . '()';
     }
 
     /**
@@ -343,6 +351,29 @@ final class InstrumentationUtils implements IInstrumentationUtils
     // Internals
     ///////////////////////////////////////////////////////////////////////////
 
+    /**
+     * Short name of the class of an object. An anonymous class is written as the short name of the base PHP
+     * named it after (its parent, its first interface or "class") followed by "@anonymous": the name PHP
+     * generates goes on with a NUL byte, the path of the file, the line and a counter, and on Windows
+     * getShortName() cuts it at a backslash of that path, losing the base.
+     *
+     * @param object $object
+     * @return string
+     */
+    private static function shortClassName(object $object): string
+    {
+        $reflection = new \ReflectionClass($object);
+        if (!$reflection->isAnonymous()) {
+            return $reflection->getShortName();
+        }
+
+        $name = $reflection->getName();
+        $base = substr($name, 0, (int) strpos($name, '@anonymous'));
+        $separator = strrpos($base, '\\');
+
+        return ($separator === false ? $base : substr($base, $separator + 1)) . '@anonymous';
+    }
+
     private static function describePartition(IPartitionRepository $partition): string
     {
         $underlying = $partition->getUnderlyingRepository();
@@ -352,7 +383,7 @@ final class InstrumentationUtils implements IInstrumentationUtils
         $spec = $partition->getSpecification();
 
         return '[' . $id . '] '
-            . '[' . (new \ReflectionClass($underlying))->getShortName() . '] '
+            . '[' . self::shortClassName($underlying) . '] '
             . '[' . count($partition->getEntitiesOfThisPartitionOnly()) . ' entities] '
             . '[' . ($spec !== null ? (string) $spec : '<no partition specification>') . ']';
     }

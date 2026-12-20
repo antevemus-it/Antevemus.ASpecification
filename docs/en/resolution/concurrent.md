@@ -136,3 +136,35 @@ try {
 ```
 
 Only validated values reach the exception and its message: the code and the number. Without a reason and a delay the message is the one of 2.11. A classifier that throws or answers anything else does not change the failure: it stays the HTTP status, without a reason, and the cause goes as the previous exception (the value answered is never repeated). The core still never retries: what to do with the delay (wait, retry with backoff, move to a fallback provider) is the caller's decision. A source of its own (`IHttpDataSource`) can reuse the pieces: `RetryAfter::fromHeaders($headers)` and `DataFetchException::httpStatus($source, $status, $reason, $retryAfter)`.
+
+### 16.3. Persistent connections between requests (Module 56)
+
+Since v2.21.0 an HTTP source can keep its connection from one request to the next. Without it, every batch of a resolution (and every `fetch()`) pays the DNS lookup, the TCP connection and the TLS handshake again, because PHP closes every curl handle at the end of the request. With `persistentConnectionLifetime`, from PHP 8.5 on, the calls of the source go through the one persistent share handle of the process (`curl_share_init_persistent()`), and the next calls of the same worker, in this request or a later one, reuse the DNS answer, the TLS session and the open connection. It is off by default and turned on per source.
+
+```php
+use Antevemus\ASpecification\Resolution\DataRequest;
+use Antevemus\ASpecification\Resolution\HttpDataSource;
+
+$ratesUrl = 'https://rates.example.com';           // owned by the source, never by the candidate
+
+$rates = new HttpDataSource(
+    baseUrl: $ratesUrl,
+    path: '/v1/rates/{currency}',
+    timeout: 2.0,
+    // From PHP 8.5 on: DNS, TLS session and connection kept by the worker, reused for up to 60 s
+    persistentConnectionLifetime: HttpDataSource::DEFAULT_CONNECTION_LIFETIME,
+);
+
+HttpDataSource::supportsPersistentConnections();   // false below PHP 8.5: the source works the same, without reuse
+
+$rates->fetch(new DataRequest('rates', ['currency' => 'EUR']));   // first call of the worker: DNS, TCP and TLS
+$rates->fetch(new DataRequest('rates', ['currency' => 'USD']));   // from PHP 8.5 on, through the same connection
+```
+
+- **When to turn it on:** a source called often, by a long-running worker (PHP-FPM, a queue consumer), whose latency is mostly the connection and the handshake: a scoring or pricing API called on every request. A source called once in a while gains nothing.
+- **What is shared:** only DNS answers, TLS sessions and connections. Never cookies (PHP refuses them in a persistent handle) nor anything else that carries a user's data. Headers, body and authentication are sent by each call, as before, so a connection reused by another request never carries the previous request's credentials. The library uses no authentication bound to the connection (NTLM, Negotiate); whoever extends the transport must not add it to a call with this option.
+- **The maximum age:** the value is how many seconds a connection may be reused (`CURLOPT_MAXLIFETIME_CONN`); past it, the next call opens a new one. Without an age a connection could stay forever on the old address of a service whose DNS changed. `HttpDataSource::DEFAULT_CONNECTION_LIFETIME` (60 s) is a sensible start; libcurl still closes a connection idle for longer than its own limit.
+- **In a long-running worker:** the handle lives as long as the process, one per FPM worker. Each worker keeps its few connections open between requests, within the connection cache of libcurl and the maximum age; the servers called see those idle connections.
+- **Below PHP 8.5** the function does not exist: the option has no effect and raises nothing, the calls go out as without it. `supportsPersistentConnections()` tells which case runs, to log it or to check it at startup.
+
+The option lives in the call (`HttpCall::$persistentConnectionLifetime`), so a batch can mix sources with and without it, each call deciding for itself, and a source of its own (`IHttpDataSource`) turns it on by passing the number to the `HttpCall` it builds. Every other option of the transport is unchanged: redirects are not followed, only `http` and `https`, the path as built, the time limit per transfer.

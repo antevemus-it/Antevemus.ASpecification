@@ -9,6 +9,7 @@ use Antevemus\ASpecification\Contracts\Concurrent\ISynchronizer;
 use Antevemus\ASpecification\Contracts\Entities\IEntity;
 use Antevemus\ASpecification\Contracts\ISpecification;
 use Antevemus\ASpecification\Contracts\Repositories\IVolatileRepository;
+use Antevemus\ASpecification\Helpers\ObjectHash;
 use Closure;
 use Generator;
 use InvalidArgumentException;
@@ -49,7 +50,7 @@ use InvalidArgumentException;
  * @template T of IEntity
  * @extends AbstractRepository<T>
  * @implements IVolatileRepository<T>
- * @version    1.6.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Repositories
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -334,7 +335,7 @@ class InMemoryRepository extends AbstractRepository implements IVolatileReposito
     private function keyOf(IEntity $entity): string
     {
         $id = $entity->getEntityId();
-        return is_scalar($id) ? (string) $id : spl_object_hash($entity);
+        return is_scalar($id) ? (string) $id : ObjectHash::of($entity);
     }
 
     /**

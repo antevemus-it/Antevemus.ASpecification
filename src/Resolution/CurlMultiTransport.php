@@ -22,8 +22,13 @@ use Throwable;
  * as DataFetchException (status code, transport error code, time limit); the response body of a
  * failed call is never read into an exception.
  *
+ * Persistent connections (2.21.0, forward 071): a call with `persistentConnectionLifetime` is tied, from PHP 8.5 on, to
+ * the one persistent share handle of the process (DNS, TLS session and connections; never cookies), with that
+ * maximum age (`CURLOPT_MAXLIFETIME_CONN`); every other option stays as it is. Below PHP 8.5 the call goes out as
+ * without the option.
+ *
  * @internal
- * @version    1.10.0
+ * @version    2.21.0
  * @package    Antevemus\ASpecification
  * @subpackage Resolution
  * @author     Heliton Junior (CTO) - <contato@antevemus.com.br>
@@ -34,6 +39,16 @@ final class CurlMultiTransport
 {
     /** CURLE_OPERATION_TIMEDOUT */
     private const CURL_TIMEOUT = 28;
+
+    /**
+     * What the persistent share handle holds: DNS answers, TLS sessions and connections, never cookies. Fixed
+     * and in this order: curl_share_init_persistent() returns another handle for the same options in another
+     * order (measured in the plan of forward 071), and the process must have one.
+     */
+    private const PERSISTENT_SHARE_OPTIONS = [CURL_LOCK_DATA_DNS, CURL_LOCK_DATA_SSL_SESSION, CURL_LOCK_DATA_CONNECT];
+
+    /** The persistent share handle (CurlSharePersistentHandle, PHP 8.5 on), created by the first call that asks. */
+    private static ?object $persistentShare = null;
 
     private function __construct()
     {
@@ -132,6 +147,15 @@ final class CurlMultiTransport
                 if ($call->body !== null) {
                     $options[CURLOPT_POSTFIELDS] = $call->body;
                 }
+                if ($call->persistentConnectionLifetime !== null) {
+                    $share = self::persistentShare();
+                    if ($share !== null) {
+                        $options[CURLOPT_SHARE] = $share;
+                        if (defined('CURLOPT_MAXLIFETIME_CONN')) {
+                            $options[CURLOPT_MAXLIFETIME_CONN] = $call->persistentConnectionLifetime;
+                        }
+                    }
+                }
                 curl_setopt_array($handle, $options);
                 curl_multi_add_handle($multi, $handle);
                 $transfers[$key] = [$handle, $sourceName, $limit, $boundByResolution];
@@ -190,6 +214,18 @@ final class CurlMultiTransport
         }
 
         return $ordered;
+    }
+
+    /**
+     * The persistent share handle of the process, or null below PHP 8.5 (no curl_share_init_persistent()).
+     */
+    private static function persistentShare(): ?object
+    {
+        if (self::$persistentShare === null && function_exists('curl_share_init_persistent')) {
+            self::$persistentShare = curl_share_init_persistent(self::PERSISTENT_SHARE_OPTIONS);
+        }
+
+        return self::$persistentShare;
     }
 
     /**
